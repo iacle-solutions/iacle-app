@@ -12,6 +12,7 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  issues: write
 
 jobs:
   sync:
@@ -57,7 +58,24 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -B "$BRANCH" HEAD
-          git merge --no-ff -m "chore(sync): merge upstream main ${SHORT}" upstream/main
+          # UPSTREAM and BRANCH come from this run's git refs, not from untrusted event payloads.
+          if ! git merge --no-ff -m "chore(sync): merge upstream main ${SHORT}" upstream/main; then
+            echo "conflict=true" >> "$GITHUB_OUTPUT"
+            {
+              echo "conflicts<<EOF_CONFLICTS_9f3a"
+              CONFLICTS="$(git diff --name-only --diff-filter=U)"
+              if [ -z "$CONFLICTS" ]; then
+                echo "(no conflicting paths reported)"
+              else
+                echo "$CONFLICTS"
+              fi
+              echo "EOF_CONFLICTS_9f3a"
+            } >> "$GITHUB_OUTPUT"
+            git merge --abort || true
+            echo "Merge conflict detected. No branch pushed; main unchanged."
+            exit 0
+          fi
+          echo "conflict=false" >> "$GITHUB_OUTPUT"
           flutter pub get
           bash tool/brand.sh pistisai
           git add lib web linux windows macos android
@@ -67,7 +85,7 @@ jobs:
           git push origin "$BRANCH"
 
       - name: Open sync PR
-        if: steps.merge.outputs.skip == 'false'
+        if: steps.merge.outputs.skip == 'false' && steps.merge.outputs.conflict != 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           BRANCH: ${{ steps.merge.outputs.branch }}
@@ -83,3 +101,32 @@ jobs:
             --title "chore(sync): merge upstream main" \
             --body "$BODY" \
             || echo "PR may already exist for $BRANCH"
+
+      - name: Open conflict review issue
+        if: steps.merge.outputs.conflict == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BRANCH: ${{ steps.merge.outputs.branch }}
+          UPSTREAM: ${{ steps.merge.outputs.upstream }}
+          CONFLICTS: ${{ steps.merge.outputs.conflicts }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          EXISTING="$(gh issue list --state open \
+            --search "needs-review upstream merge conflict in:title" \
+            --json number --jq '.[0].number // empty' || true)"
+          if [ -n "$EXISTING" ]; then
+            echo "Conflict review issue #${EXISTING} already open; skipping."
+            exit 0
+          fi
+          BODY="The scheduled \`Sync upstream\` merge hit conflicts against pistisAI/pistisai-app main (${UPSTREAM}) on branch \`${BRANCH}\`.
+
+          Run: ${RUN_URL}
+
+          Conflicting files:
+          ${CONFLICTS}
+
+          The merge was aborted: no branch was pushed and \`main\` was not changed. Resolve the conflict from \`${BRANCH}\` and open the sync PR manually. This issue is an automated review artifact, not an app build failure."
+          gh issue create \
+            --title "chore(sync): needs-review upstream merge conflict (${UPSTREAM})" \
+            --body "$BODY"
