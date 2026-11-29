@@ -1,55 +1,74 @@
 # IAClé
 
-IAClé is PistisAI renamed for the Québec market: the same software and the same codebase, with IAClé's brand, assets, and deploy targets. [Français](README.md)
+IAClé is PistisAI renamed for the Québec market: the same software and codebase, with IAClé branding and deployment targets. [Français](README.md)
 
-## Local-first
+> This English page is a secondary translation. The French `README.md` is the source.
 
-The agent runs on a computer at the client's site. The audit checks whether their current PC can host it. If it can, it runs there. If not, IAClé provides a dedicated mini PC (standard: Beelink GTi15). Custom hardware only when the audit shows the need.
+![Desktop interface](docs/assets/screenshots/desktop-main-hub.png)
 
-It can reach a cloud service the client already uses only when that is secure, the client consents, and the provider has been assessed under Quebec Law 25 (a privacy impact assessment). Outbound flows are documented. They can be pulled back.
+*Screenshots show an in-development build of the shared codebase (`v1.6.0+641`). IAClé branding and the final interface are still being prepared.*
 
-In the service, an employee approves outgoing messages and important decisions.
+> **Status: in development, pre-launch.** No customers to date. Several core features are still being hardened. See [Known rough edges](#known-rough-edges).
+
+## What it is
+
+IAClé installs an intelligent assistant on the client's computer or on a dedicated mini-PC. It can chat, read the screen with permission, act on the workstation one permission at a time, and reach cloud services the client already uses — only when that is secure, the client consents, and the provider has been assessed under Québec's Law 25. Outbound flows are documented and can be removed. The employee approves sends and important decisions.
 
 ## Who it is for
 
-Quebec SMBs. First in Estrie, then further into Quebec, especially regulated firms: legal, health, and finance.
+Québec SMEs, starting in Estrie and then across the province, especially regulated businesses: legal, health, finance.
 
 ## What the assistant does
 
-- Chat, voice, and avatar.
-- Screen reading and OCR, with the person's permission.
-- Desktop actions, each one permissioned.
-- Skills, sessions, and scheduled tasks.
-- A private mesh across the client's computers.
-
-Hermes is the main runtime. OpenClaw and compatible gateways work too. Ollama and LM Studio handle memory and embeddings.
-
-## Services
-
-- **Readiness audit.** Three columns: what current tools already do, what is still done by hand, and what is left to automate. It also checks whether the current PC can host the agent.
-- **Setup.** One operational path, then installation and support. Examples: email triage, invoices, a bilingual AI receptionist, reports, bookkeeping.
-- **Managed services.** System monitoring, Law 25 support, and a way to take the data back.
-
-## Sign-in
-
-Sign-in is for the tunnel and for sync. The network is a tunnel behind Cloudflare Access, or Tailscale, or the client's VPN.
-
-The site is [iacle.app](https://iacle.app). Published binaries are on [GitHub releases](https://github.com/iacle-solutions/iacle-app/releases/latest).
-
-## Documentation
-
-| Document | What it is |
+| Capability | State |
 | --- | --- |
-| [Français](README.md) | The same page in French |
-| [Overview](docs/index.md) | What the software is |
-| [Setup](docs/user-guide/SETUP_GUIDE.md) | Install the hub |
-| [User guide](docs/user-guide/USER_GUIDE.md) | Use the hub |
-| [Security](SECURITY.md) | Report a vulnerability |
+| Chat, skills, sessions, scheduled tasks | Core |
+| Screen reading and OCR with explicit consent | Core |
+| Workstation actions, one permission at a time | Core |
+| Private device mesh | Core |
+| Voice | In development |
+| Avatar | Experimental and parked until core features work 100% |
 
-Report a vulnerability in private: [GitHub security advisories](https://github.com/iacle-solutions/iacle-app/security/advisories).
+Hermes is the primary runtime. OpenClaw and compatible gateways also work. Ollama and LM Studio provide memory and embeddings. The full product definition is in [docs/index.md](docs/index.md).
 
-## License
+## Three services
 
-See [LICENSE](LICENSE).
+- **Readiness audit** — what the tools already do, what is still manual, what remains to automate; includes a check of whether the current PC can host the agent. Otherwise the standard is a Beelink GTi15 mini-PC, with custom hardware only when the audit calls for it.
+- **Implementation** — an operational path, then installation and support. Examples: email triage, invoices, bilingual receptionist, reports, bookkeeping.
+- **Managed services** — system monitoring, Law 25 help, data recovery.
 
-For developers: [CONTRIBUTING.md](CONTRIBUTING.md).
+Site: [iacle.app](https://iacle.app). Published binaries: [GitHub Releases](https://github.com/iacle-solutions/iacle-app/releases/latest).
+
+## Documentation map
+
+| Node | Content |
+| --- | --- |
+| [Overview](docs/index.md) | Product definition |
+| [Setup](docs/user-guide/SETUP_GUIDE.md) | Install the workstation |
+| [Use](docs/user-guide/USER_GUIDE.md) | Everyday usage |
+| [Architecture](docs/architecture/SYSTEM_ARCHITECTURE.md) | How the system is built |
+| [Privacy](docs/governance/legal/PRIVACY.md) | What stays local and what can leave |
+| [Cloud flows](docs/governance/legal/CLOUD_PROVIDER_DATA_FLOW.md) | Providers and outbound data |
+| [Backups](docs/operations/backend/BACKUP_RECOVERY_QUICK_REFERENCE.md) | Recovery |
+| [Deploy](docs/deployment/DEPLOYMENT_OVERVIEW.md) | Installation and hosting paths |
+| [Terms](docs/governance/legal/TERMS.md) | Legal scope |
+| [Contributing](CONTRIBUTING.md) | Working on the project |
+
+Every documentation node should link back to this map.
+
+## Security and Law 25
+
+The agent runs locally first. Workstation actions and screen reading require explicit permission. Cloud services are reached only after consent and a privacy impact assessment. Outbound flows are documented and reversible.
+
+Report a vulnerability privately through [GitHub security advisories](https://github.com/iacle-solutions/iacle-app/security/advisories).
+
+## Known rough edges
+
+- [Local model capability must not treat system RAM as VRAM](https://github.com/pistisAI/pistisai-app/issues/1220)
+- [Welcome wizard does not adapt to short viewports](https://github.com/pistisAI/pistisai-app/issues/1225)
+- [Wizard still promotes the experimental avatar](https://github.com/pistisAI/pistisai-app/issues/1227)
+- [Wizard step count differs between builds](https://github.com/pistisAI/pistisai-app/issues/1228)
+
+## Contribution and licence
+
+This repository is a synchronized fork of PistisAI: documentation and assets only, no brand-specific code ([issue #26](https://github.com/iacle-solutions/iacle-app/issues/26)). See [LICENSE](LICENSE).
