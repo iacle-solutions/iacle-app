@@ -17,6 +17,11 @@ permissions:
 jobs:
   sync:
     runs-on: ubuntu-24.04
+    env:
+      # The merge step adds an `upstream` remote. Without GH_REPO, gh resolves
+      # pistisAI/pistisai-app from that remote and this token has no write
+      # access there, so sync PRs and conflict-review issues target the wrong repo.
+      GH_REPO: ${{ github.repository }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
         with:
