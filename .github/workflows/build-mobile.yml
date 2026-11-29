@@ -210,6 +210,7 @@ jobs:
       - name: Flutter Build APK
         env:
           IACLE_BRAND_LICENCE: ${{ secrets.IACLE_BRAND_LICENCE }}
+          SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
         run: |
           set -euo pipefail
           flutter pub get
@@ -227,8 +228,6 @@ jobs:
             attempt=$((attempt + 1))
             sleep $((attempt * 20))
           done
-        env:
-          SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
 
       - name: Upload APKs
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
