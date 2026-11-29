@@ -1,10 +1,8 @@
 # IAClé
 
-IAClé est PistisAI renommé pour le marché du Québec : le même logiciel et la même base de code, avec la marque, les assets, et les cibles de déploiement d'IAClé. [English](README.en.md)
+**IAClé installe un assistant intelligent chez le client, sur son ordinateur ou sur un mini-PC dédié.**
 
-![Interface de bureau IAClé](docs/assets/screenshots/desktop-main-hub.png)
-
-*Les captures montrent une version de développement (`v1.6.0+641`) du code partagé avec PistisAI. L'habillage IAClé et l'interface finale sont en cours de préparation.*
+[English](README.en.md)
 
 > **Statut : en développement, pré-lancement.** Aucun client à ce jour. Le logiciel fonctionne, mais plusieurs fonctions de base sont encore en durcissement. Voir [Points à surveiller](#points-à-surveiller).
 
@@ -52,29 +50,25 @@ Hermes est le moteur principal. OpenClaw et les passerelles compatibles fonction
 2. **Choisir le moteur** : Hermes est le moteur principal; la connexion se fait pendant l'installation.
 3. **Laisser les services infonuagiques désactivés** au départ. Le réglage par défaut est « non » : pas de modèles dans le nuage, pas de stockage dans le nuage, pas de rapports d'erreur, pas d'inscription d'appareil, pas d'appels de facturation.
 
-![Services infonuagiques désactivés par défaut](docs/assets/screenshots/desktop-cloud-services-off.png)
-
 Site : [iacle.app](https://iacle.app). Binaires publiés : [versions GitHub](https://github.com/iacle-solutions/iacle-app/releases/latest). Guide d'installation : [SETUP_GUIDE.md](docs/user-guide/SETUP_GUIDE.md).
 
 ---
 
 ## Comment ça tient ensemble
 
-```text
-  Poste ou mini-PC du client        ← l'agent tourne ici
-        │
-        │  réseau privé (Cloudflare Access, Tailscale ou VPN du client)
-        ▼
-  Appareils du client · services autorisés
-        │
-        ▼
-  Hermes (moteur principal)
-        │
-        ├── fournisseurs locaux (Ollama, LM Studio)
-        └── outils permis (écran, clavier, fichiers)
+```mermaid
+flowchart LR
+    A[Poste ou mini-PC du client] --> B[Hermes]
+    B --> C[Appareils du client]
+    B --> D[Outils permis]
+    B --> E[Fournisseurs locaux]
+    C --> F[Tunnel privé]
+    D --> F
+    E --> F
+    F --> G[Services autorisés du client]
 ```
 
-Site : [iacle.app](https://iacle.app). Binaires publiés : [versions GitHub](https://github.com/iacle-solutions/iacle-app/releases/latest).
+Le réseau privé passe par Cloudflare Access, Tailscale ou le VPN du client. L'agent n'atteint un service qu'après consentement et vérification du fournisseur.
 
 ---
 
@@ -107,7 +101,7 @@ Une faille se signale en privé : [avis de sécurité GitHub](https://github.com
 
 ## Points à surveiller
 
-Ces éléments sont suivis ouvertement et ne doivent pas être présentés comme terminés :
+Ces éléments sont suivis ouvertement dans le dépôt amont et ne doivent pas être présentés comme terminés :
 
 - [La détection d'un modèle local ne doit pas confondre RAM et VRAM](https://github.com/pistisAI/pistisai-app/issues/1220)
 - [L'assistant d'accueil ne s'adapte pas aux fenêtres courtes](https://github.com/pistisAI/pistisai-app/issues/1225)
@@ -118,6 +112,8 @@ Ces éléments sont suivis ouvertement et ne doivent pas être présentés comme
 
 ## Contribution et licence
 
-Ce dépôt est un fork synchronisé de PistisAI : documentation et assets seulement, aucune fonctionnalité propre à la marque dans le code ([issue #26](https://github.com/iacle-solutions/iacle-app/issues/26)). Les tâches passent par un todo Basecamp, puis une issue GitHub auto-assignée et une PR liée. La traduction anglaise [README.en.md](README.en.md) est secondaire; le présent fichier est la source.
+Ce dépôt est un fork synchronisé : documentation et assets seulement, aucune fonctionnalité propre à la marque dans le code ([issue #26](https://github.com/iacle-solutions/iacle-app/issues/26)). Les tâches passent par un todo Basecamp, puis une issue GitHub auto-assignée et une PR liée. La traduction anglaise [README.en.md](README.en.md) est secondaire; le présent fichier est la source.
+
+Les captures d'interface IAClé seront ajoutées quand un environnement IAClé fonctionnant sera disponible. Jusqu'à ce moment, les schémas et tableaux ci-dessus sont les visuels de référence.
 
 Voir [LICENSE](LICENSE) pour la licence.
