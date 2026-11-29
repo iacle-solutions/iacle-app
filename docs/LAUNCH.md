@@ -9,7 +9,7 @@ This page is how to run the software. The product description is in the [README]
 
 ## What this repository is
 
-The Pistisai desktop hub. It is the layer in front of an agent runtime. Hermes is the primary path. OpenClaw and compatible gateways work too. Ollama and LM Studio support memory, embeddings, OCR, and speech. The main runtime stays the agent gateway. Your AI runs on hardware you control.
+The Pistisai desktop hub. It is the layer in front of an agent runtime. Hermes is the primary harness, and the setup wizard connects to Hermes only. OpenClaw stays an optional harness (skill package); the app does not discover it or control its gateway. Ollama and LM Studio support memory, embeddings, OCR, and speech. Your AI runs on hardware you control.
 
 ---
 
@@ -18,7 +18,7 @@ The Pistisai desktop hub. It is the layer in front of an agent runtime. Hermes i
 | Runtime | Status | Notes |
 |---------|--------|-------|
 | **Hermes** | Primary path | Sessions, channels, and tools. |
-| **OpenClaw** | Supported | Gateway control and skill management. |
+| **OpenClaw** | Optional harness | Skill package only. The app has no OpenClaw backend type and no gateway control screen. |
 | Compatible agent gateways | Supported | Any agent exposing the [runtime contract](architecture/AGENT_RUNTIME_CONTRACT.md). |
 | Ollama / LM Studio | Support only | Memory, embeddings, OCR, speech. Not the main runtime. |
 
@@ -81,7 +81,7 @@ cd services/api-backend && npm install && npm run dev
 cd services/streaming-proxy && npm install && npm run dev
 ```
 
-`backend/auth/` has no `dev` script. Start it with `node handlers.js`.
+`backend/auth/` is quarantined. `node handlers.js` exits non-zero and does not listen. Active auth is Cloudflare Access in `services/api-backend`.
 
 Developer onboarding: [development/DEVELOPER_ONBOARDING.md](development/DEVELOPER_ONBOARDING.md).
 Command reference: [AGENTS.md](../AGENTS.md).

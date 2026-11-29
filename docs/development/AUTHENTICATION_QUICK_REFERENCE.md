@@ -51,7 +51,7 @@ Local-only path: skip sign-in → hub uses loopback services only.
 | `CF_ACCESS_TEAM_DOMAIN` | Access team host (no scheme) |
 | `CF_ACCESS_AUD` | Access application audience |
 | `CF_ACCESS_JWKS_URI` | Optional JWKS override |
-| `DEV_BYPASS_TOKEN` | Development-only API bypass: honoured only when it is explicitly set and `NODE_ENV` is exactly `development`; an unset, empty or any other `NODE_ENV` (including `test` and `production`) disables it. Applies to `backend/auth/` and, with PR #958, to api-backend |
+| `DEV_BYPASS_TOKEN` | Development-only API bypass on api-backend: honoured only when it is explicitly set and `NODE_ENV` is exactly `development`; an unset, empty or any other `NODE_ENV` (including `test` and `production`) disables it. `backend/auth/` is quarantined and does not honour this token |
 
 ## Files to know
 
@@ -65,5 +65,6 @@ Local-only path: skip sign-in → hub uses loopback services only.
 
 ## Notes
 
-- `users.supabase_id` remains a legacy column name for the primary Access subject link; it is not a Supabase integration.
+- `users.access_subject` holds the first Cloudflare Access subject (`sub`) seen for a user; later subjects for the same account are in `user_auth_subjects`. Migration 029 renamed it from the older `users.supabase_id` (#1058); the column is not a Supabase id.
+- Access application tokens do not include `email_verified`. After this service has checked the token, a missing claim is treated as verified, because Access documents `email` as the address the identity provider already verified. That is what lets a second login method for the same address (one-time PIN, then Google) link to the existing user. An explicit `email_verified: false` still refuses the link, and `resolveUserId` does not treat a missing claim as verified on its own.
 - Paid plans that use Tailscale/VPN do not require Access on the customer network path.

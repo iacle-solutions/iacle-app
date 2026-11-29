@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'dart:convert';
 import '../config/theme.dart';
+import 'code_block.dart';
+import '../l10n/app_localizations.dart';
 import '../models/chat_model.dart';
+import '../widgets/approval/tool_approval_cards.dart';
 
 /// Whether a markdown image URL may be fetched without an explicit user tap.
 ///
@@ -45,6 +48,8 @@ class MessageContent extends StatelessWidget {
       children: [
         // Tool calls — show above the response content
         if (toolCalls.isNotEmpty) _buildToolCalls(context, toolCalls),
+        // Tool calls paused until the user approves or denies them (#1188)
+        if (message.isStreaming) const ToolApprovalCards(),
         // Active agent indicator (tool running but no completed text yet)
         if (isAgentRunning && !hasContent)
           _buildAgentActivityIndicator(context),
@@ -58,6 +63,17 @@ class MessageContent extends StatelessWidget {
                         height: 1.5,
                       ),
                 ),
+        if (message.metadata?['stopped'] == true)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              AppLocalizations.of(context).chatReplyStopped,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: AppTheme.colorsOf(context).textColorLight,
+                    fontStyle: FontStyle.italic,
+                  ),
+            ),
+          ),
         if (message.isStreaming && !hasContent && !isAgentRunning)
           _buildTypingIndicator(context),
       ],
@@ -303,6 +319,7 @@ class MessageContent extends StatelessWidget {
           width: 1,
         ),
       ),
+      builders: <String, MarkdownElementBuilder>{'pre': CodeBlockBuilder()},
       imageBuilder: (uri, title, alt) {
         return _buildImageWidget(context, uri.toString(), alt);
       },

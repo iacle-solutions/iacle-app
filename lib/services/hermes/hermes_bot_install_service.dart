@@ -63,8 +63,13 @@ typedef HermesAssetLoader = Future<List<int>> Function(String relativePath);
 
 typedef HermesProcessHome = Future<String?> Function(int port);
 
-/// Copies the pistisai package and aigent-watch profile into a Hermes home,
-/// enables the plugin, and creates the drift-scan routine once.
+/// Copies the pistisai package, four pillar skills plus one router skill
+/// (five files, four pillars), and the aigent-watch profile into a Hermes
+/// home, enables the plugin, and creates the profile-owned drift-scan
+/// routine once.
+///
+/// `pistisai-pillars` is the router skill. `aiman-face`, `aigent-engine`,
+/// `aidration-flow`, and `aimotions-heart` are the four pillars.
 ///
 /// The home is the Hermes the wizard connected to. A directory that merely
 /// matches a Windows default install is not used in its place. [install]
@@ -86,18 +91,17 @@ class HermesBotInstallService {
 
   static String get agentStep => Brand.current.packageTitle;
   static const desktopStep = 'Desktop embed';
+  static const skillsStep = 'Pillar skills';
   static const profileStep = 'aigent-watch profile';
   static const enableStep = 'Enable pistisai';
   static const routineStep = 'drift-scan routine';
 
   static const pluginName = 'pistisai';
-  static const driftScanCronName = '[bot:aigent-watch] drift-scan';
+  static const driftScanProfile = 'aigent-watch';
+  static const driftScanCronName = 'drift-scan';
   static const driftScanSchedule = 'every 6h';
-  static const driftScanDeliver = 'origin';
-  static const driftScanPrompt =
-      'Run python "\$HERMES_HOME/profiles/aigent-watch/drift_scanner.py". '
-      'If the JSON contains C3 or C4 findings, message the main agent with '
-      'the file, line, and check. If there are no C3 or C4 findings, stay silent.';
+  static const driftScanDeliver = 'bot-chat';
+  static const driftScanScript = 'drift_scanner.py';
 
   static const List<String> agentFiles = <String>[
     'plugins/pistisai/plugin.yaml',
@@ -108,9 +112,19 @@ class HermesBotInstallService {
     'plugins/pistisai/desktop/plugin.js',
   ];
 
+  /// Four pillar skills plus one router skill (five files, four pillars).
+  /// `pistisai-pillars` is the router skill. The other four are the pillars.
+  static const List<String> skillFiles = <String>[
+    'skills/pistisai-pillars/SKILL.md',
+    'skills/aiman-face/SKILL.md',
+    'skills/aigent-engine/SKILL.md',
+    'skills/aidration-flow/SKILL.md',
+    'skills/aimotions-heart/SKILL.md',
+  ];
+
   static const List<String> profileFiles = <String>[
     'profiles/aigent-watch/SOUL.md',
-    'profiles/aigent-watch/drift_scanner.py',
+    'profiles/aigent-watch/scripts/drift_scanner.py',
     'profiles/aigent-watch/skills/drift-scan/SKILL.md',
   ];
 
@@ -126,6 +140,7 @@ class HermesBotInstallService {
         return HermesBotInstallReport(<HermesBotInstallStep>[
           _skipped(agentStep, 'Skipped on web.'),
           _skipped(desktopStep, 'Skipped on web.'),
+          _skipped(skillsStep, 'Skipped on web.'),
           _skipped(profileStep, 'Skipped on web.'),
           _skipped(enableStep, 'Skipped on web.'),
           _skipped(routineStep, 'Skipped on web.'),
@@ -137,6 +152,7 @@ class HermesBotInstallService {
         return HermesBotInstallReport(<HermesBotInstallStep>[
           _failed(agentStep, 'Hermes home was not found.'),
           _failed(desktopStep, 'Hermes home was not found.'),
+          _failed(skillsStep, 'Hermes home was not found.'),
           _failed(profileStep, 'Hermes home was not found.'),
           _failed(enableStep, 'Hermes home was not found.'),
           _failed(routineStep, 'Hermes home was not found.'),
@@ -144,8 +160,14 @@ class HermesBotInstallService {
       }
 
       final steps = <HermesBotInstallStep>[
-        await _copyGroup(name: agentStep, files: agentFiles, home: home),
+        await _copyGroup(
+          name: agentStep,
+          files: agentFiles,
+          home: home,
+          upgradeOlder: true,
+        ),
         await _copyGroup(name: desktopStep, files: desktopFiles, home: home),
+        await _copyGroup(name: skillsStep, files: skillFiles, home: home),
         await _copyGroup(name: profileStep, files: profileFiles, home: home),
         await _enablePlugin(home),
         await _ensureRoutine(home),
@@ -181,20 +203,34 @@ class HermesBotInstallService {
     required String name,
     required List<String> files,
     required String home,
+    bool upgradeOlder = false,
   }) async {
     int wrote = 0;
     final notes = <String>[];
+    // The plugin carries the tool gate (screen-control consent, approval of
+    // critical actions). An install that predates it must not keep the old
+    // code, so a plugin whose `plugin.yaml` declares an older version is
+    // replaced, the old file kept as `.bak`. Same version, no version, or a
+    // newer one is left in place as before.
+    final replaceOlder = upgradeOlder && await _installedPluginIsOlder(home);
     for (final relative in files) {
       try {
-        final bytes = await _loadAsset(relative);
+        final bytes = _brandInstallBytes(relative, await _loadAsset(relative));
         final dest = File(_join(home, relative));
         if (await dest.exists()) {
           final existing = await dest.readAsBytes();
           if (_bytesEqual(existing, bytes)) {
             notes.add('$relative unchanged');
-          } else {
-            notes.add('$relative left in place');
+            continue;
           }
+          if (!replaceOlder) {
+            notes.add('$relative left in place');
+            continue;
+          }
+          await File('${dest.path}.bak').writeAsBytes(existing, flush: true);
+          await dest.writeAsBytes(bytes, flush: true);
+          notes.add('$relative upgraded (old copy kept as .bak)');
+          wrote++;
           continue;
         }
         await dest.parent.create(recursive: true);
@@ -248,7 +284,7 @@ class HermesBotInstallService {
   Future<HermesBotInstallStep> _ensureRoutine(String home) async {
     try {
       final listed = await _runHermes(
-        <String>['cron', 'list'],
+        <String>['--profile', driftScanProfile, 'cron', 'list'],
         hermesHome: home,
       );
       if (listed.exitCode != 0) {
@@ -264,14 +300,18 @@ class HermesBotInstallService {
       }
       final created = await _runHermes(
         <String>[
+          '--profile',
+          driftScanProfile,
           'cron',
           'create',
           '--name',
           driftScanCronName,
           '--deliver',
           driftScanDeliver,
+          '--no-agent',
+          '--script',
+          driftScanScript,
           driftScanSchedule,
-          driftScanPrompt,
         ],
         hermesHome: home,
       );
@@ -281,7 +321,7 @@ class HermesBotInstallService {
       return const HermesBotInstallStep(
         name: routineStep,
         status: HermesBotInstallStatus.installed,
-        detail: 'Created [bot:aigent-watch] drift-scan every 6h.',
+        detail: 'Created drift-scan every 6h on the aigent-watch profile.',
       );
     } catch (error) {
       return _failed(routineStep, '$error');
@@ -317,6 +357,35 @@ class HermesBotInstallService {
     return <String>[home, ...parts].join(Platform.pathSeparator);
   }
 
+  /// True when the installed `plugin.yaml` declares a lower version than the
+  /// bundled one.
+  Future<bool> _installedPluginIsOlder(String home) async {
+    const manifest = 'plugins/pistisai/plugin.yaml';
+    try {
+      final installed = File(_join(home, manifest));
+      if (!await installed.exists()) return false;
+      final have = _manifestVersion(await installed.readAsString());
+      final bundled = _manifestVersion(
+        utf8.decode(_brandInstallBytes(manifest, await _loadAsset(manifest))),
+      );
+      if (have == null || bundled == null) return false;
+      for (var i = 0; i < 3; i++) {
+        if (have[i] != bundled[i]) return have[i] < bundled[i];
+      }
+      return false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static List<int>? _manifestVersion(String yaml) {
+    final match =
+        RegExp(r'^version:\s*"?(\d+)\.(\d+)\.(\d+)', multiLine: true)
+            .firstMatch(yaml);
+    if (match == null) return null;
+    return [for (var i = 1; i <= 3; i++) int.parse(match.group(i)!)];
+  }
+
   static bool _bytesEqual(List<int> left, List<int> right) {
     if (left.length != right.length) {
       return false;
@@ -333,20 +402,51 @@ class HermesBotInstallService {
     final data = await rootBundle.load('assets/pistisai/hermes/$relativePath');
     final bytes =
         data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
-    if (!relativePath.endsWith('.js')) {
+    return _brandInstallBytes(relativePath, bytes);
+  }
+
+  /// Fills `{{product_name}}` and `{{app_url}}` in bundled plugin and skill text.
+  ///
+  /// JavaScript sources escape the values for a single-quoted string. Skill
+  /// markdown does not, so a pistisai install still receives the canonical
+  /// wording while a white-label build does not ship the upstream name.
+  @visibleForTesting
+  static List<int> brandInstallBytes(String relativePath, List<int> bytes) {
+    return _brandInstallBytes(relativePath, bytes);
+  }
+
+  static List<int> _brandInstallBytes(String relativePath, List<int> bytes) {
+    final javascript = relativePath.endsWith('.js');
+    final skill = relativePath.endsWith('SKILL.md');
+    if (!javascript && !skill) {
       return bytes;
     }
-    return utf8.encode(brandPluginSource(utf8.decode(bytes), Brand.current));
+    final source = utf8.decode(bytes);
+    if (!source.contains('{{')) {
+      return bytes;
+    }
+    return utf8.encode(
+      brandPluginSource(source, Brand.current, escapeForJavascript: javascript),
+    );
   }
 
   /// Fills the brand tokens in the bundled desktop plugin source.
   @visibleForTesting
-  static String brandPluginSource(String source, BrandConfig brand) {
-    String js(String value) =>
-        value.replaceAll(r'\', r'\\').replaceAll("'", r"\'");
+  static String brandPluginSource(
+    String source,
+    BrandConfig brand, {
+    bool escapeForJavascript = true,
+  }) {
+    String fill(String value) {
+      if (!escapeForJavascript) {
+        return value;
+      }
+      return value.replaceAll(r'\', r'\\').replaceAll("'", r"\'");
+    }
+
     return source
-        .replaceAll('{{app_url}}', js(brand.appUrl))
-        .replaceAll('{{product_name}}', js(brand.productName));
+        .replaceAll('{{app_url}}', fill(brand.appUrl))
+        .replaceAll('{{product_name}}', fill(brand.productName));
   }
 
   static Future<HermesCommandResult> _runHermesProcess(

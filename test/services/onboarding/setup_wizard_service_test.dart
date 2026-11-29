@@ -28,8 +28,21 @@ void main() {
       service = SetupWizardService(discovery, setupStatus, configManager);
     });
 
-    test('restart clears deferral, completion and step state (#853)',
-        () async {
+    test('setup does not turn cloud services on', () async {
+      final settings = SettingsPreferenceService();
+      service = SetupWizardService(
+        discovery,
+        setupStatus,
+        configManager,
+        settings: settings,
+      );
+      service.selectHermesLocation(HermesLocation.local);
+      service.goToStep(5);
+      expect(service.state.currentStep, 5);
+      expect(await settings.isCloudServicesEnabled(), isFalse);
+    });
+
+    test('restart clears deferral, completion and step state (#853)', () async {
       final status = SetupStatusService(
         authService: _FakeAuthService(),
         storage: InMemorySetupStatusStorage(),
@@ -365,8 +378,7 @@ void main() {
       expect(service.state.errorMessage, isNotNull);
     });
 
-    test('nextStep blocks Hermes location step until a location is chosen',
-        () {
+    test('nextStep blocks Hermes location step until a location is chosen', () {
       service.selectConnectionMethod(ConnectionMethod.hermes);
       service.goToStep(1);
 

@@ -48,7 +48,7 @@
     <header>
       <p class="brand">Pistisai</p>
       <h1>Privacy Policy</h1>
-      <p class="meta">Last updated: 10 November 2026 &middot; Effective: 10 November 2026</p>
+      <p class="meta">Last updated: 28 November 2026 &middot; Effective: 28 November 2026</p>
     </header>
 
     <p>
@@ -63,9 +63,8 @@
       <strong>Local-first summary.</strong> Your conversations, memory (&ldquo;local brain&rdquo;), and
       settings are stored in a database on your own machine. We do not sell your data, we do
       not use it for advertising, and we do not mine it to train models. When you choose to sign in or
-      turn on cloud sync, a limited set of information is processed as described below. The web app
-      is the exception for chat history: while you are signed in to it, your conversations are stored
-      on our server (section 2.2).
+      turn on cloud services, a limited set of information is processed as described below. Chat
+      history is uploaded only when Cloud services is on, including in the web app (section 2.2).
     </div>
 
     <h2>1. Who we are</h2>
@@ -88,10 +87,15 @@
     </p>
     <ul>
       <li>your email address;</li>
-      <li>an account identifier issued by Cloudflare Access.</li>
+      <li>an account identifier issued by Cloudflare Access;</li>
+      <li>when Cloudflare Access provides them for your sign-in method: your name, nickname, profile
+        picture link, language setting (locale) and whether your email address is verified.</li>
     </ul>
     <p>
-      When you use the web app while signed in, or turn on cloud services on desktop or mobile, we
+      Signing in also creates session, security and activity records on our server (section 2.7).
+    </p>
+    <p>
+      When you are signed in and turn on cloud services, on the web app as well as on desktop or mobile, we
       also store your conversations (section 2.2).
     </p>
     <p>
@@ -113,8 +117,9 @@
       not saved until it is available again. A history file the app can no longer decrypt (for example
       after the keystore was reset) is kept aside under a new name instead of being overwritten, and is
       removed when you delete your local data. On web, settings are kept in the browser&rsquo;s
-      origin-scoped storage; chat history is not (see below). Turn on your operating system&rsquo;s
-      disk encryption (BitLocker, FileVault or LUKS) as well. Apart from web chat history, this content
+      origin-scoped storage. Chat history is not written to browser storage. With Cloud services off,
+      a web session keeps the conversation in memory only and does not upload it. Turn on your
+      operating system&rsquo;s disk encryption (BitLocker, FileVault or LUKS) as well. This content
       stays on your device unless you explicitly enable cloud services or connect a remote runtime, in
       which case it is transmitted only to the destination you have chosen. The avatar personality you set (agent name, tone settings and stage) is sent to the
       agent runtime you connected, on your machine by default, which includes it in the instructions
@@ -122,14 +127,27 @@
       conversation itself.
     </p>
     <p>
-      <strong>Chat history on our server.</strong> On desktop and mobile, the app sends your
-      conversations to our server only when you are signed in <strong>and</strong> cloud services are
-      turned on. Cloud services are off by default, and the app does not yet have a setting to turn them
-      on, so today desktop and mobile chat history is not sent to our server. The web app has no chat
-      store in the browser: while you are signed in to the web app, your conversations, including the
-      text of every message, are stored on our server so that you can see them again. Conversations
-      stored on our server are kept until they are deleted. The app does not yet offer a control to
-      delete them; to have them removed, contact us at the address in section 12.
+      <strong>Cloud services switch.</strong> Device registration, brain sync and chat history sync
+      with our cloud service happen only after you turn on <strong>Settings &rarr; General &rarr;
+      &ldquo;Cloud services&rdquo;</strong> and confirm. The switch is off by default. While it is on,
+      the app sends:
+    </p>
+    <ul>
+      <li>device registration and a heartbeat every 2 minutes: this device&rsquo;s ID, name, platform and app version, and, when Tailscale is running on this device, its Tailscale address;</li>
+      <li>brain sync every 5 minutes: agent activity events and pending record changes stored on this device are uploaded, and recent events are downloaded;</li>
+      <li>chat history, while you are signed in: your conversations and their messages are uploaded, and conversations saved on our server are downloaded.</li>
+    </ul>
+    <p>
+      Turning the switch off stops new uploads but does not delete data already on our server.
+    </p>
+    <p>
+      <strong>Chat history on our server.</strong> The app sends your conversations to our server
+      only when you are signed in <strong>and</strong> the Cloud services switch is on. That includes
+      the web app. The web app has no chat store in the browser: with the switch off, the conversation
+      exists only until you leave the page. With the switch on, conversations, including the text of
+      every message, are stored on our server. Conversations stored on our server are kept until they
+      are deleted. The app does not yet offer a control to delete them; to have them removed, contact
+      us at the address in section 12.
     </p>
     <p>
       On desktop, the avatar personality, avatar memory entries and a short context summary are also
@@ -144,7 +162,8 @@
     <p>
       To keep the app reliable we may process limited technical information such as application version,
       operating system, and error/crash diagnostics. Crash reporting is <strong>off unless you turn it
-      on</strong> under Settings &rarr; General &rarr; &ldquo;Send crash reports&rdquo;. When it is on,
+      on</strong> under Settings &rarr; General &rarr; &ldquo;Send crash reports&rdquo; <strong>and</strong>
+      Cloud services is also on. Either switch off means nothing is sent. When both are on,
       crash reports (error message, stack trace, app version and operating system) are sent to Sentry
       (Functional Software, Inc.), whose servers may be outside your country. Reports are configured not
       to include your account details or a history of your activity; an error message can still contain
@@ -152,7 +171,7 @@
       Sentry&rsquo;s servers see the IP address the report comes from.
     </p>
     <p>
-      In the web app, while crash reporting is on, the app&rsquo;s own diagnostic log lines are also
+      In the web app, while crash reporting and Cloud services are both on, the app&rsquo;s own diagnostic log lines are also
       sent to our API server, each with its time, level, the page address without its query string or
       fragment, and your browser&rsquo;s user agent. When crash reporting is off, these lines stay in
       your browser and nothing is sent.
@@ -167,7 +186,7 @@
     <h3>2.4 Spoken replies</h3>
     <p>
       Microsoft online speech (through the <code>edge-tts</code> tool) is <strong>off by default</strong>.
-      When you enable <strong>Allow Microsoft online speech</strong> in Settings, the text being spoken
+      When you enable <strong>Allow Microsoft online speech</strong> and <strong>Cloud services</strong>, the text being spoken
       for an online-voice reply is sent to Microsoft&rsquo;s speech service to produce the audio. Local
       TTS remains available without this setting.
     </p>
@@ -175,11 +194,12 @@
     <h3>2.5 Optional cloud model providers</h3>
     <p>
       By default Pistisai does not call third-party cloud LLMs. Optional cloud model adapters
-      (Zhipu/GLM, Moonshot/Kimi, and Google Gemini) require <strong>both</strong> an explicit Settings
-      opt-in (<strong>Allow cloud LLM providers</strong>) and a build that supplies the matching API key
-      (<code>GLM_API_KEY</code>, <code>KIMI_API_KEY</code>, or <code>GEMINI_API_KEY</code>). Without
-      consent the adapters are not registered; without a key they cannot call the provider. When both
-      are present and you select that provider, the prompt and conversation content you send are
+      (Zhipu/GLM, Moonshot/Kimi, and Google Gemini) require the <strong>Cloud services</strong> switch,
+      an explicit Settings opt-in (<strong>Allow cloud LLM providers</strong>), and a build that supplies
+      the matching API key (<code>GLM_API_KEY</code>, <code>KIMI_API_KEY</code>, or
+      <code>GEMINI_API_KEY</code>). Without that consent the adapters are not registered; without a key
+      they cannot call the provider. The router does not substitute a cloud model when Cloud services is
+      off. When all of those are present and you select that provider, the prompt and conversation content you send are
       transmitted to that provider under their own terms. Local agent runtimes (for example Hermes)
       and local support model providers (Ollama, LM Studio) stay on your machine unless you point them
       elsewhere.
@@ -198,12 +218,68 @@
       clears its temp directory or you delete your local data, which removes the whole folder.
     </p>
 
+    <h3>2.7 Records our server keeps when you sign in</h3>
+    <p>
+      This section applies only to the optional sign-in and cloud service. Nothing here is collected
+      while you use the app without signing in.
+    </p>
+    <ul>
+      <li><strong>Sessions.</strong> Each signed-in session is recorded in our database with a random
+        session identifier, a hash of your sign-in token, its expiry time, the time of your last
+        activity, your IP address and the user agent of your browser or app. The app can also copy its
+        sign-in tokens (access, ID and refresh token) into that session record so that it can read them
+        back from the server. These tokens are stored as the app sends them; the database does not
+        encrypt them separately. They are used only to restore your signed-in session. The server
+        deletes sessions after they expire (it checks every 15 minutes) and keeps a limited number of
+        active sessions per account; a session you sign out of is marked inactive and deleted when it
+        expires.</li>
+      <li><strong>Security and activity records.</strong> The sign-in audit log, security events (for
+        example a refused sign-in), account activity records and access to shared tunnels record your
+        IP address and user agent with each event. Security event details store email addresses masked
+        and without tokens.</li>
+      <li><strong>Server logs.</strong> The server&rsquo;s request log records the address of each
+        request (with session tokens and credential-like query values removed), your account
+        identifier, your IP address and your user agent. Log lines about sign-in, administration and
+        email sending mask email addresses. In production these log files are rotated by size (at most
+        five files of 10 MB each). Web-app log lines (section 2.3) go to a separate file capped at
+        10 MB, with one older file kept.</li>
+      <li><strong>Retention of audit and security records.</strong> The server deletes general audit
+        log, sign-in audit log, security event and administrator audit log records older than 90 days
+        (the operator can change this period; 90 days is the default). The purge runs automatically
+        every 15 minutes, together with the session cleanup. Other server records, such as
+        conversations and usage records, have no automatic deletion period; they are kept until they
+        are deleted on request or when your account is deleted (section 7).</li>
+      <li><strong>Server error reporting.</strong> Separately from the app&rsquo;s &ldquo;Send crash
+        reports&rdquo; switch, our servers send their own error reports to Sentry when the operator of
+        the server configures a Sentry key (<code>SENTRY_DSN</code>). Your crash-report switch does not
+        turn this off. These reports contain server errors, some server log messages and performance
+        traces for a sample of requests, and can include your account identifier and the address of the
+        request. They are configured not to attach user details, cookies, request or response bodies,
+        database query data, or forwarding and client-IP headers. Before a report is sent, the
+        <code>Authorization</code>, <code>Cookie</code>, <code>Set-Cookie</code>, Cloudflare Access
+        assertion and <code>X-Api-Key</code> headers, cookies, and token-like parameters in the request
+        address (such as <code>token</code>, <code>access_token</code> or <code>api_key</code>) are
+        removed from it; other request headers can be included. An email address placed in a report&rsquo;s user data is removed, and authorization
+        errors and 401, 403 and 404 responses are not reported.</li>
+    </ul>
+
+    <h3>2.8 Hosted website analytics</h3>
+    <p>
+      The hosted website allows a script from <code>https://static.cloudflareinsights.com</code>
+      (Cloudflare Web Analytics on Cloudflare&rsquo;s free plan). When that product is enabled for the
+      zone, Cloudflare adds the script to pages and the browser loads it. The script is not part of the
+      desktop or mobile apps. The request the script makes goes to Cloudflare, so Cloudflare sees the
+      page address and the browser&rsquo;s IP address, as it does for any script loaded from that host.
+      We keep this host because the free plan does not let us remove or rebrand the beacon; that needs
+      a paid Cloudflare plan. It is separate from sign-in (section 2.1).
+    </p>
+
     <h2>3. How we use information</h2>
     <ul>
       <li>to authenticate you and secure your account;</li>
       <li>to provide, maintain, and improve the app&rsquo;s functionality;</li>
       <li>to synchronize your data across your devices when you enable cloud sync;</li>
-      <li>to keep your web chat history while you are signed in to the web app;</li>
+      <li>to keep your web chat history while you are signed in and Cloud services is on;</li>
       <li>to diagnose problems and improve reliability and security.</li>
     </ul>
     <p>We do not sell your personal information and we do not use it for advertising.</p>
@@ -226,9 +302,10 @@
     <h2>5. How we store and protect your information</h2>
     <ul>
       <li><strong>On-device:</strong> app content is stored locally on your machine. Desktop and mobile encrypt <code>local_brain.sqlite</code> with AES-256 (SQLCipher-compatible) and chat history (<code>conversations.json.enc</code>) with AES-256, with keys in the operating system keystore; also protect the volume with your operating system&rsquo;s disk encryption. The Android app opts out of Android system backup, so its data is not copied to cloud backups or to another device during transfer.</li>
-      <li><strong>Authentication:</strong> sign-in is handled by Cloudflare Access; our service stores your email address and account identifier.</li>
-      <li><strong>Chat history on our server:</strong> conversations from the web app while you are signed in, and from desktop and mobile only with cloud services on, are stored in our database, including message text. They are not end-to-end encrypted.</li>
+      <li><strong>Authentication:</strong> sign-in is handled by Cloudflare Access; our service stores your email address, account identifier and the profile fields listed in section 2.1, plus the session records in section 2.7. Sign-in tokens copied to a session record are stored as sent, not encrypted in the database.</li>
+      <li><strong>Chat history on our server:</strong> conversations are stored in our database, including message text, only when you are signed in and Cloud services is on (desktop, mobile and web). They are not end-to-end encrypted.</li>
       <li><strong>In transit:</strong> connections to first-party services use encrypted transport (HTTPS/TLS). Private device-to-device connectivity is available via Tailscale.</li>
+      <li><strong>Local hub access:</strong> the desktop hub listens only on this computer by default. If you turn on &ldquo;Remote hub access&rdquo; in Settings &rarr; Connections, it also accepts devices on your local network or tailnet; that access is off until you enable it and requires a bearer token for every private endpoint.</li>
     </ul>
     <p>
       No method of storage or transmission is completely secure, but we apply reasonable technical and
@@ -239,8 +316,9 @@
     <p>We share information only in these limited circumstances:</p>
     <ul>
       <li><strong>Cloudflare</strong> — to authenticate you when you sign in (Cloudflare Access);</li>
+      <li><strong>Cloudflare Web Analytics</strong> — on the hosted website only, the browser may load <code>https://static.cloudflareinsights.com</code> when Web Analytics is enabled for the zone (section 2.8);</li>
       <li><strong>Google or GitHub</strong> — only if you choose to sign in with that account;</li>
-      <li><strong>Error diagnostics (Sentry)</strong> — crash reports, only if you turn crash reporting on;</li>
+      <li><strong>Error diagnostics (Sentry)</strong> — crash reports from the app, only if you turn crash reporting on; error reports from our servers when the server operator configures Sentry (section 2.7);</li>
       <li><strong>Microsoft speech service</strong> — only when you enable Microsoft online speech, the text of replies read aloud with that online voice;</li>
       <li><strong>Optional cloud model providers (Zhipu, Moonshot, Google Gemini)</strong> — only when you enable cloud LLM providers, a build includes their API key, and you use that provider;</li>
       <li><strong>Runtimes and providers you choose</strong> — only the data you direct Pistisai to send to them.</li>
@@ -260,6 +338,35 @@
       address below; we will delete such data unless we are required to retain it by law (provider
       processing target: within a few hours of a verified request).
     </p>
+    <p>
+      You can delete your account on our server yourself: a signed-in account can call the
+      server&rsquo;s account deletion endpoint, which requires you to send an explicit confirmation
+      phrase and is limited to a few attempts per hour. The app has a &ldquo;Delete my account&rdquo;
+      button for it in General settings, shown only while you are signed in to a cloud account; it
+      asks you to type the confirmation phrase, needs Cloud services to be on (it sends nothing
+      while the switch is off), and signs you out only after the server confirms the deletion. It
+      does not delete data stored on your device (use &ldquo;Delete all local data&rdquo; for that).
+      You can also ask us to delete your account (see below). Both routes use the
+      server&rsquo;s full deletion, which in one step removes your account record, your sessions
+      (including any stored sign-in tokens), subscriptions, conversations and their messages,
+      preferences, usage and activity records, and tunnel records and their access logs. Security
+      audit records (the general audit log and the sign-in audit log) are kept for abuse
+      investigation, but the link to you is removed: the user identifier, IP address, user agent and
+      details are cleared. Security events that name your account identifier or email address keep
+      only the event type and time. A deletion you make yourself leaves one audit record that it
+      happened, without your identity. Audit and security records are in any case deleted after
+      90 days (section 2.7). No automatic deletion period is defined for other server records.
+    </p>
+    <p>
+      Two rules apply to deletion on our server. First, self-service deletion is refused while a
+      paid subscription is still active (status active, trialing or past due, and not already set
+      to end at the period end): the server answers that you must cancel your paid plan first, the
+      app shows the same message, you stay signed in, and nothing is deleted. Once the plan is
+      cancelled (or you have none) the deletion goes ahead. Second, when our administrators delete
+      user accounts in bulk, the default is the same full (hard) deletion. A soft delete, which only
+      marks the account as deleted and keeps its data in place, runs only when an administrator
+      explicitly asks for it; it is not the default.
+    </p>
 
     <h2>8. Your rights and choices</h2>
     <ul>
@@ -270,7 +377,7 @@
       <li>cloud model providers (Zhipu, Moonshot, Gemini) are absent unless a build includes their API keys; when present, only prompts you route to that provider are sent;</li>
       <li>if you signed in with Google, revoke that access at any time via your
         <a href="https://myaccount.google.com/permissions" rel="noopener noreferrer" target="_blank">Google Account permissions</a>;</li>
-      <li>choose whether to enable cloud sync or keep Pistisai fully local.</li>
+      <li>choose whether to turn on cloud services (Settings &rarr; General &rarr; &ldquo;Cloud services&rdquo;, off by default) or keep Pistisai fully local. With it off there is no cloud model fallback, no cloud storage, no telemetry, no device registration and no billing call.</li>
     </ul>
 
     <h2>9. Children&rsquo;s privacy</h2>

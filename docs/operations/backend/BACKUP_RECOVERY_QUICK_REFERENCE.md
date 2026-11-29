@@ -54,6 +54,61 @@ backups.forEach(backup => {
 
 ## API Endpoints
 
+### Backup Status (read-only)
+
+```
+GET /backup-recovery/backup/status
+Authorization: Bearer <admin-token>
+```
+
+Admin only, same auth and role middleware as the other backup routes, and
+under the same global API rate limit. It reads stored metadata and checks that
+the latest backup file still exists. It never creates, verifies, restores or
+deletes anything. Response fields (under `status`):
+
+- `lastSuccessfulBackup`: `backupId`, `type`, `completedAt`, `ageSeconds`,
+  `sizeBytes`, `compressed`, or `null` when there is none.
+- `lastVerification`: `result` (`passed`, `failed` or `not_run`), `at`, and a
+  fixed `reason` code on failure (`checksum_mismatch`, `file_missing`,
+  `empty_file`, `error`). It is the outcome of the last call to the verify
+  endpoint for the latest backup.
+- `backupFile`: `present`, `missing` or `not_checked`.
+- `backupCount` and `retention` (`retentionDays`, `maxBackups`).
+- `verificationMethod`: what verification checks (checksum, plus a non-empty
+  file check when verification is enabled).
+- `restoreReadiness`: `ready` is true only when a successful backup exists,
+  its last verification passed and its file is present. Otherwise `reasons`
+  lists `no_backup`, `not_verified`, `verification_failed` or `file_missing`.
+  `restoreTested` is always `false`: verification does not run a trial restore.
+- `instance`: `appVersion`, `environment` (`NODE_ENV`), `databaseReachable`
+  (a `SELECT 1` on the existing pool, no new outbound call) and `services`.
+- `lastAttempt`: `at`, `ok` and a fixed `reason` code (`dump_failed`,
+  `timeout`, `tool_missing`, `storage_error`, `error`) for the last backup run,
+  successful or failed, or `null` if none was recorded.
+- `metadataSource`: `file`.
+
+Persistence: backup records, verification results and the last attempt are
+saved to `backup-metadata.json` in `BACKUP_DIR`, next to the backups (atomic
+write via temp file and rename, same permissions as the backup directory), so
+no new volume or migration is needed. On first use after a restart the file is
+loaded and checked against the files on disk; a record whose backup file is
+gone is kept and shown with `backupFile: missing`. A corrupt metadata file
+gives an empty status and a log warning, not an error.
+
+Limits today: the Dokploy backend compose file
+(`config/docker/docker-compose.dokploy-backend.yml`) and `docker-compose.prod.yml`
+set `BACKUP_DIR=/app/backups` and mount the named volume `pistisai_backups`
+there, so the backups and this metadata file survive container recreation.
+The volume is not copied off the host by the compose file: the operator must
+configure a Dokploy Volume Backup (S3 destination, schedule, retention) on it
+and run a restore test (see `docs/deployment/DOKPLOY.md`); neither is done or
+verified by this repository. Other compose files (for example the local
+development one) do not mount a volume for `BACKUP_DIR`. If the metadata file is lost or corrupt, backup files already on
+disk are not rediscovered, and the next backup run starts a fresh record. Only
+the reason code of a failed run is stored, not the error text. The response
+contains no file paths, hosts, ports, database names or credentials. Network and host identity are not included; that needs
+an owner decision on what may be shown.
+
 ### Create Backup
 
 ```

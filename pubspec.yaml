@@ -3,7 +3,7 @@ description: Local-first agent companion for Hermes and compatible agent runtime
 publish_to: none
 homepage: https://iacle.app
 repository: https://github.com/iacle-solutions/iacle-app
-version: 1.5.69+191
+version: 1.6.19+227
 
 environment:
   sdk: ">=3.5.0 <4.0.0"
@@ -85,6 +85,8 @@ dependencies:
 
   # Rich message rendering
   flutter_markdown_plus: ^1.0.10
+  markdown: ^7.3.1
+  re_highlight: 0.0.3
 
   # Web interop for dart:js_interop
   web: ^1.0.0
@@ -114,6 +116,8 @@ dependencies:
 dev_dependencies:
   sentry_dart_plugin: ^3.2.1
   flutter_lints: ^6.0.0
+  # Used by tests to fake the native file picker.
+  file_selector_platform_interface: ^2.7.0
 
   # Code Generation for Database
   drift_dev: ^2.34.0
@@ -187,7 +191,13 @@ flutter:
     - brand/iacle/assets/
     - assets/pistisai/hermes/plugins/pistisai/
     - assets/pistisai/hermes/plugins/pistisai/desktop/
+    - assets/pistisai/hermes/skills/pistisai-pillars/
+    - assets/pistisai/hermes/skills/aiman-face/
+    - assets/pistisai/hermes/skills/aigent-engine/
+    - assets/pistisai/hermes/skills/aidration-flow/
+    - assets/pistisai/hermes/skills/aimotions-heart/
     - assets/pistisai/hermes/profiles/aigent-watch/
+    - assets/pistisai/hermes/profiles/aigent-watch/scripts/
     - assets/pistisai/hermes/profiles/aigent-watch/skills/drift-scan/
 
 # Bundle SQLite3MultipleCiphers (SQLCipher-compatible AES-256) instead of

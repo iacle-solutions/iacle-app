@@ -1,383 +1,432 @@
-name: Auto-merge after review
+name: "Auto-merge after review"
 
-# Merges a pull request only after both of these are true:
-#   1. Someone other than the author has approved, and no reviewer has an
-#      effective changes-requested review.
-#   2. Every check run on that exact head commit, other than this workflow's
-#      own run, has finished success, skipped, or neutral.
-# It never merges unchecked. Missing checks, pending checks, and failed
-# checks all stop the run without merging.
+# Merges a pull request only after a non-author approval and green checks.
+# It never merges unchecked.
 #
-# The merge is direct: `gh pr merge --squash --delete-branch
-# --match-head-commit <sha>`. This workflow does not read or enable the
-# repository auto-merge setting, and it does not pass `--auto`.
-# auto-version-bump.yml is a different workflow and is not modified here.
+# An approval starts this workflow. The job then waits until every current
+# check on the exact head SHA has finished as success, skipped, or neutral.
+# It merges directly with `gh pr merge`. It does not pass `--auto`, and it
+# does not read or depend on the repository auto-merge setting.
 #
-# The token is this workflow's GITHUB_TOKEN (permissions below). GitHub does
-# not start push workflows from events that token creates.
+# main does not require status checks, so mergeStateStatus can be CLEAN
+# before any check has reported. CLEAN is necessary and not sufficient.
+# This file does not change the release watcher in auto-version-bump.yml.
 
 on:
   pull_request_review:
     types: [submitted]
 
-# Least privilege for one direct squash merge and for reading checks.
-# contents: write — create the squash merge commit
-# pull-requests: write — read reviews and merge
-# checks: read — list check runs on the head SHA
-# actions: read — list this run's jobs so their check runs can be excluded
+# Merge needs contents and pull-requests write. Reading check runs needs
+# checks read. Reading workflow runs (so a job that has not created a check
+# yet still counts as in progress) needs actions read. Nothing else.
 permissions:
   contents: write
   pull-requests: write
   checks: read
   actions: read
 
+# One merge attempt at a time per pull request. A second approval waits.
 concurrency:
-  group: auto-merge-after-review-${{ github.event.pull_request.number }}
+  group: auto-merge-${{ github.event.pull_request.number }}
   cancel-in-progress: false
 
 jobs:
-  merge:
-    name: Merge after approval and green checks
-    # Submitted reviews of every kind start the workflow. Only an approval
-    # on an open, non-draft pull request continues. Drafts and closed PRs
-    # are skipped here and checked again from the API before any merge.
+  merge-after-review:
+    name: "Auto-merge after review"
+    # Submitted reviews that are not approvals never merge. Drafts and
+    # closed pull requests are skipped here and checked again before merge.
     if: >-
-      github.event.review.state == 'approved' &&
-      github.event.pull_request.draft == false &&
-      github.event.pull_request.state == 'open'
+      github.event.review.state == 'approved'
+      && github.event.pull_request.draft == false
+      && github.event.pull_request.state == 'open'
     runs-on: ubuntu-24.04
-    # The script's polling deadline is 60 minutes. This is longer so the
-    # script can exit on its own instead of being killed mid-request.
-    timeout-minutes: 65
+    # The poll loop stops itself at 25 minutes. This cap is longer so a
+    # stuck API call is killed instead of hanging the job.
+    timeout-minutes: 30
     steps:
-      - name: Squash-merge when approval and checks are green
-        shell: bash
+      - name: Merge only after approval and green checks
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           GH_PROMPT_DISABLED: "1"
           PR_NUMBER: ${{ github.event.pull_request.number }}
-          EXPECTED_SHA: ${{ github.event.pull_request.head.sha }}
-          REVIEW_SHA: ${{ github.event.review.commit_id }}
-          EVENT_AUTHOR: ${{ github.event.pull_request.user.login }}
-          RUN_ID: ${{ github.run_id }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          REVIEW_STATE: ${{ github.event.review.state }}
+          EVENT_DRAFT: ${{ github.event.pull_request.draft }}
+          EVENT_STATE: ${{ github.event.pull_request.state }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          WORKFLOW_FILE: auto-merge-after-review.yml
+          OWN_CHECK_NAME: Auto-merge after review
+          REVIEWS_FILE: /tmp/reviews.jsonl
+          CHECKS_FILE: /tmp/checks.jsonl
+          WORKFLOW_RUNS_FILE: /tmp/workflow-runs.jsonl
+          OWN_RUN_IDS_FILE: /tmp/own-run-ids.txt
         run: |
+          # shellcheck shell=bash
           set -euo pipefail
 
-          # 60 minutes of polling. Longer than the longest pull_request job
-          # timeout in this repo (extended tests, 30 minutes) plus queue time,
-          # and still bounded. The job timeout-minutes above is the backstop.
-          POLL_DEADLINE_SECONDS=3600
-          # No other check run after this long means CI did not report.
-          # Merging then would be unchecked, so stop.
-          NO_CHECKS_GRACE_SECONDS=300
-          POLL_INTERVAL_SECONDS=30
-          # One green snapshot can land before a later workflow registers its
-          # check run. Require the same completed set twice in a row.
-          STABLE_PASSES=2
-
-          die() {
-            printf '::error::%s\n' "$*"
-            exit 1
-          }
-
-          skip() {
-            printf '%s\n' "$*"
+          # The job if already requires an approval of an open, non-draft PR.
+          # Repeat it here so a stale event payload cannot merge.
+          if [ "$REVIEW_STATE" != "approved" ]; then
+            echo "Review state is ${REVIEW_STATE}; not merging."
             exit 0
-          }
+          fi
+          if [ "$EVENT_DRAFT" = "true" ] || [ "$EVENT_STATE" != "open" ]; then
+            echo "Pull request is draft or not open (state=${EVENT_STATE}, draft=${EVENT_DRAFT}); not merging."
+            exit 0
+          fi
+          if [ -z "$PR_AUTHOR" ]; then
+            echo "::error::Pull request author is missing; not merging."
+            exit 1
+          fi
+          case "$PR_NUMBER" in
+            ''|*[!0-9]*)
+              echo "::error::Unexpected pull request number."
+              exit 1
+              ;;
+          esac
+          if ! printf '%s\n' "$HEAD_SHA" | grep -Eq '^[0-9a-f]{40}$'; then
+            echo "::error::Unexpected head SHA."
+            exit 1
+          fi
+          if ! printf '%s\n' "$GITHUB_RUN_ID" | grep -Eq '^[0-9]+$'; then
+            echo "::error::Unexpected workflow run id."
+            exit 1
+          fi
 
-          require_env() {
-            # Injected by the step env block. Fail closed if any are missing.
-            : "${GITHUB_REPOSITORY:?}"
-            : "${PR_NUMBER:?}"
-            : "${EXPECTED_SHA:?}"
-            : "${REVIEW_SHA:?}"
-            : "${EVENT_AUTHOR:?}"
-            : "${RUN_ID:?}"
-            [[ "${GITHUB_REPOSITORY}" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] \
-              || die "GITHUB_REPOSITORY is not usable; not merging"
-            [[ "${PR_NUMBER}" =~ ^[0-9]+$ ]] || die "PR number is not usable; not merging"
-            [[ "${EXPECTED_SHA}" =~ ^[0-9a-f]{40}$ ]] || die "Head SHA is not usable; not merging"
-            [[ "${REVIEW_SHA}" =~ ^[0-9a-f]{40}$ ]] || die "Review SHA is not usable; not merging"
-            [[ "${RUN_ID}" =~ ^[0-9]+$ ]] || die "Run id is not usable; not merging"
-            [[ -n "${EVENT_AUTHOR}" ]] || die "PR author is missing; not merging"
-            if [[ "${REVIEW_SHA}" != "${EXPECTED_SHA}" ]]; then
-              die "Approval commit does not match the PR head; not merging"
-            fi
-            # No checkout in this job, so point gh at the repository explicitly.
-            export GH_REPO="${GITHUB_REPOSITORY}"
-          }
+          cat > /tmp/decide.py <<'PY'
+          import os
+          import sys
+          import json
 
-          load_pr() {
-            local pr
-            pr=$(gh pr view "${PR_NUMBER}" --repo "${GH_REPO}" \
-              --json state,isDraft,mergeStateStatus,headRefOid,author \
-              --jq '{state,isDraft,mergeStateStatus,headRefOid,login:.author.login}')
-            PR_STATE=$(printf '%s\n' "${pr}" | jq -r '.state // empty')
-            PR_DRAFT=$(printf '%s\n' "${pr}" | jq -r 'if .isDraft == true then "true" elif .isDraft == false then "false" else "missing" end')
-            PR_MERGE=$(printf '%s\n' "${pr}" | jq -r '.mergeStateStatus // empty')
-            PR_HEAD=$(printf '%s\n' "${pr}" | jq -r '.headRefOid // empty')
-            PR_AUTHOR=$(printf '%s\n' "${pr}" | jq -r '.login // empty')
-            if [[ -z "${PR_STATE}" || -z "${PR_HEAD}" || -z "${PR_AUTHOR}" ]]; then
-              die "PR state could not be read; not merging"
-            fi
-          }
+          # Completed conclusions that may merge. Everything else fails closed,
+          # including failure, cancelled, timed_out, and action_required.
+          ALLOWED_CONCLUSIONS = {"success", "skipped", "neutral"}
+          # A comment does not change a reviewer's decision. The effective
+          # review is the latest APPROVED, CHANGES_REQUESTED, or DISMISSED
+          # review from that person.
+          EFFECTIVE_REVIEW_STATES = {"APPROVED", "CHANGES_REQUESTED", "DISMISSED"}
 
-          # Skip drafts and closed PRs. A moved head is a refusal: the checks
-          # below belong to the SHA that was approved, not to a newer commit.
-          consider_pr() {
-            if [[ "${PR_STATE}" == "MERGED" ]]; then
-              skip "PR #${PR_NUMBER} is already merged"
-            fi
-            if [[ "${PR_STATE}" != "OPEN" || "${PR_DRAFT}" == "true" ]]; then
-              skip "Skipping PR #${PR_NUMBER}: state=${PR_STATE} draft=${PR_DRAFT}"
-            fi
-            if [[ "${PR_DRAFT}" != "false" ]]; then
-              die "Draft flag could not be read; not merging"
-            fi
-            if [[ "${PR_HEAD}" != "${EXPECTED_SHA}" ]]; then
-              die "Head SHA changed since approval; not merging"
-            fi
-          }
 
-          require_same_author() {
-            local api="${1,,}"
-            local event="${2,,}"
-            if [[ -z "${api}" || "${api}" == "null" || "${api}" != "${event}" ]]; then
-              die "PR author does not match the review event; not merging"
-            fi
-          }
+          def one_line(text):
+              cleaned = str(text).replace("\r", " ").replace("\n", " ").replace("::", ": :")
+              return cleaned[:500]
 
-          # Latest decisive review per reviewer. APPROVED, CHANGES_REQUESTED,
-          # and DISMISSED update that reviewer's effective state. COMMENTED
-          # and PENDING do not: a later comment neither drops an approval nor
-          # clears a changes request. At least one effective APPROVED review
-          # must be from someone other than the author, and none of the
-          # effective states may be CHANGES_REQUESTED.
-          review_decision() {
-            local author="$1"
-            jq -s --arg author "${author}" '
-              def decisive($s):
-                $s == "APPROVED" or $s == "CHANGES_REQUESTED" or $s == "DISMISSED";
-              [ .[]
-                | select(type == "object")
-                | {
-                    login: (
-                      if (.login // "") == "" then "user-" + ((.id // 0) | tostring)
-                      else .login end
-                    ),
-                    state: ((.state // "") | ascii_upcase),
-                    submitted_at: (.submitted_at // ""),
-                    id: (.id // 0)
-                  }
+
+          def load_jsonl(path):
+              rows = []
+              with open(path, encoding="utf-8") as handle:
+                  for line in handle:
+                      line = line.strip()
+                      if line:
+                          rows.append(json.loads(line))
+              return rows
+
+
+          def parse_time(value):
+              from datetime import datetime, timezone
+              if not value:
+                  return datetime.min.replace(tzinfo=timezone.utc)
+              text = str(value).replace("Z", "+00:00")
+              try:
+                  parsed = datetime.fromisoformat(text)
+              except ValueError:
+                  return datetime.min.replace(tzinfo=timezone.utc)
+              if parsed.tzinfo is None:
+                  return parsed.replace(tzinfo=timezone.utc)
+              return parsed
+
+
+          def latest_effective_reviews(reviews):
+              best = {}
+              for review in reviews:
+                  login = str(review.get("login") or "").strip()
+                  state = str(review.get("state") or "").strip().upper()
+                  if not login or state not in EFFECTIVE_REVIEW_STATES:
+                      continue
+                  rank = (parse_time(review.get("submitted_at")), int(review.get("id") or 0))
+                  current = best.get(login.casefold())
+                  if current is None or rank >= current[0]:
+                      best[login.casefold()] = (rank, login, state)
+              return {login: state for _, login, state in (item[1] for item in best.items())}
+
+
+          def review_gate(reviews, author):
+              latest = latest_effective_reviews(reviews)
+              author_key = (author or "").casefold()
+              changes = sorted(
+                  login for login, state in latest.items() if state == "CHANGES_REQUESTED"
+              )
+              approved = sorted(
+                  login
+                  for login, state in latest.items()
+                  if state == "APPROVED" and login.casefold() != author_key
+              )
+              if changes:
+                  return "skip", "changes_requested", one_line(", ".join(changes))
+              if not approved:
+                  return "skip", "no_other_approval", "no APPROVED review from someone other than the author"
+              return "ok", "approved", one_line(", ".join(approved))
+
+
+          def owned_check(check, own_run_ids, own_check_name):
+              # This job's own run is still in progress at decision time.
+              # Waiting on it would deadlock, and a previous failed attempt of
+              # this same job must not block a later try.
+              name = str(check.get("name") or "")
+              if own_check_name and name == own_check_name:
+                  return True
+              details = str(check.get("details_url") or "")
+              for run_id in own_run_ids:
+                  if "/actions/runs/%s/" % run_id in details:
+                      return True
+              return False
+
+
+          def owned_workflow(run, own_run_ids, workflow_file):
+              path = str(run.get("path") or "")
+              if path == ".github/workflows/%s" % workflow_file or path.endswith("/" + workflow_file):
+                  return True
+              return str(run.get("id") or "") in own_run_ids
+
+
+          def latest_workflow_runs(runs):
+              latest = {}
+              for run in runs:
+                  key = str(run.get("path") or run.get("id") or "")
+                  current = latest.get(key)
+                  if current is None or int(run.get("id") or 0) >= int(current.get("id") or 0):
+                      latest[key] = run
+              return list(latest.values())
+
+
+          def checks_gate(checks, workflow_runs, own_run_ids, workflow_file, own_check_name):
+              own = {str(run_id) for run_id in own_run_ids if str(run_id)}
+              visible_checks = [
+                  check for check in checks if not owned_check(check, own, own_check_name)
               ]
-              | sort_by(.submitted_at, .id)
-              | reduce .[] as $r ({};
-                  if decisive($r.state) then .[$r.login] = $r.state else . end
-                )
-              | [ to_entries[] | {login: .key, state: .value} ] as $effective
-              | [ $effective[] | select(.state == "CHANGES_REQUESTED") ] as $blocked
-              | [
-                  $effective[]
-                  | select(
-                      .state == "APPROVED"
-                      and ((.login | ascii_downcase) != ($author | ascii_downcase))
-                    )
-                ] as $approvals
-              | if ($author | length) == 0 then
-                  {ok: false, reason: "author is missing"}
-                elif ($blocked | length) > 0 then
-                  {ok: false, reason: "effective changes requested"}
-                elif ($approvals | length) < 1 then
-                  {ok: false, reason: "no approval from a reviewer other than the author"}
-                else
-                  {ok: true, reason: "approved"}
-                end
-            '
+              visible_runs = latest_workflow_runs(
+                  [run for run in workflow_runs if not owned_workflow(run, own, workflow_file)]
+              )
+              if not visible_checks and not visible_runs:
+                  return "none", "unchecked", "no check runs or workflow runs on this SHA"
+
+              problems = []
+              pending = []
+
+              def note(kind, status, conclusion):
+                  state = (status or "").lower()
+                  result = (conclusion or "").lower()
+                  if state != "completed":
+                      pending.append("%s is %s" % (kind, state or "incomplete"))
+                      return
+                  if result not in ALLOWED_CONCLUSIONS:
+                      problems.append("%s concluded %s" % (kind, result or "empty"))
+
+              for check in visible_checks:
+                  note(check.get("name") or "(unnamed check)", check.get("status"), check.get("conclusion"))
+              for run in visible_runs:
+                  note(run.get("path") or run.get("name") or "(workflow)", run.get("status"), run.get("conclusion"))
+
+              if problems:
+                  return "failed", "not_green", one_line("; ".join(problems))
+              if pending:
+                  return "pending", "in_progress", one_line("; ".join(pending))
+              if not visible_checks:
+                  return "pending", "unchecked", "workflow runs exist but no check run has reported"
+              return (
+                  "passed",
+                  "green",
+                  "%d check run(s) completed success, skipped, or neutral" % len(visible_checks),
+              )
+
+
+          def main():
+              mode = sys.argv[1] if len(sys.argv) > 1 else ""
+              if mode == "review-gate":
+                  decision, code, message = review_gate(
+                      load_jsonl(os.environ["REVIEWS_FILE"]),
+                      os.environ.get("PR_AUTHOR", ""),
+                  )
+                  print("%s %s %s" % (decision, code, message))
+                  return
+              if mode == "checks-gate":
+                  with open(os.environ["OWN_RUN_IDS_FILE"], encoding="utf-8") as handle:
+                      own_ids = [line.strip() for line in handle if line.strip()]
+                  decision, code, message = checks_gate(
+                      load_jsonl(os.environ["CHECKS_FILE"]),
+                      load_jsonl(os.environ["WORKFLOW_RUNS_FILE"]),
+                      own_ids,
+                      os.environ["WORKFLOW_FILE"],
+                      os.environ["OWN_CHECK_NAME"],
+                  )
+                  print("%s %s %s" % (decision, code, message))
+                  return
+              sys.stderr.write("unknown mode\n")
+              sys.exit(1)
+
+
+          if __name__ == "__main__":
+              main()
+          PY
+
+          read_pr() {
+            gh pr view "$PR_NUMBER" --json state,isDraft,headRefOid,mergeStateStatus > /tmp/pr.json
+            PR_STATE=$(jq -r '.state' /tmp/pr.json)
+            PR_DRAFT=$(jq -r '.isDraft' /tmp/pr.json)
+            PR_HEAD=$(jq -r '.headRefOid' /tmp/pr.json)
+            PR_MERGE=$(jq -r '.mergeStateStatus // "UNKNOWN"' /tmp/pr.json)
           }
 
           fetch_reviews() {
-            gh api --paginate \
-              "repos/${GH_REPO}/pulls/${PR_NUMBER}/reviews?per_page=100" \
-              --jq '.[] | {id, login: (.user.login // ""), state, submitted_at: (.submitted_at // "")} | @json'
+            gh api --paginate "repos/${GH_REPO}/pulls/${PR_NUMBER}/reviews?per_page=100" \
+              --jq '.[] | {id: .id, login: .user.login, state: .state, submitted_at: .submitted_at}' \
+              > "$REVIEWS_FILE"
           }
 
-          reviews_ok() {
-            local author="$1"
-            local decision ok reason
-            decision=$(fetch_reviews | review_decision "${author}")
-            ok=$(printf '%s\n' "${decision}" | jq -r '.ok | tostring')
-            reason=$(printf '%s\n' "${decision}" | jq -r '.reason')
-            if [[ "${ok}" != "true" ]]; then
-              die "Review gate failed (${reason}); not merging"
-            fi
-          }
-
-          # Check runs on the exact head SHA. Exclude this workflow run by
-          # check-run id (from the Actions jobs API) and, as a backstop, by
-          # the github-actions details URL for this run id. Our own job stays
-          # in progress until this script exits, so leaving it in the set
-          # would wait forever. Do not mark this job as a required check:
-          # the merge happens before the job itself can finish.
-          #
-          # success, skipped, and neutral are acceptable. failure, cancelled,
-          # timed_out, and action_required fail the gate, as does any other
-          # completed conclusion (for example startup_failure or stale).
-          # An empty set is not success: that is unchecked.
-          check_decision() {
-            local own_json="$1"
-            local run_id="$2"
-            jq -s --argjson own "${own_json}" --arg run "${run_id}" '
-              def is_own:
-                ((.id | tostring) as $id | ($own | map(tostring) | index($id)) != null)
-                or (
-                  (.app // "") == "github-actions"
-                  and ((.details_url // "") | contains("/actions/runs/" + $run + "/"))
-                );
-              def is_ok($c):
-                $c == "success" or $c == "skipped" or $c == "neutral";
-              def is_bad($c):
-                $c == "failure"
-                or $c == "cancelled"
-                or $c == "timed_out"
-                or $c == "action_required";
-              def is_failure($c; $status):
-                is_bad($c) or ($status == "completed" and (is_ok($c) | not));
-              [ .[] | select(type == "object") | select(is_own | not) ] as $ext
-              | [ $ext[] | select(is_failure(.conclusion // ""; .status // "")) ] as $failed
-              | [
-                  $ext[]
-                  | select(is_failure(.conclusion // ""; .status // "") | not)
-                  | select((.status // "") != "completed")
-                ] as $pending
-              | ([ $ext[].id ] | sort | map(tostring) | join(",")) as $ids
-              | (
-                  if ($failed | length) > 0 then "failed"
-                  elif ($ext | length) == 0 then "none"
-                  elif ($pending | length) > 0 then "pending"
-                  else "passed"
-                  end
-                ) as $gate
-              | {
-                  gate: $gate,
-                  ids: $ids,
-                  pending: [ $pending[].name ],
-                  bad: [ $failed[].name ]
-                }
-            '
-          }
-
-          fetch_own_json() {
-            local lines json
-            lines=$(gh api --paginate \
-              "repos/${GH_REPO}/actions/runs/${RUN_ID}/jobs?per_page=100" \
-              --jq '.jobs[] | (.check_run_url // "") | capture("check-runs/(?<id>[0-9]+)$")? | .id')
-            json=$(printf '%s' "${lines}" | jq -Rs 'split("\n") | map(select(length > 0))')
-            printf '%s\n' "${json}"
+          # Require one APPROVED review from someone other than the author,
+          # and no effective CHANGES_REQUESTED review (latest per reviewer).
+          confirm_reviews_or_stop() {
+            local tries="$1"
+            local attempt=1
+            local line decision
+            while [ "$attempt" -le "$tries" ]; do
+              fetch_reviews
+              line=$(python3 /tmp/decide.py review-gate)
+              read -r decision _ _ <<< "$line"
+              echo "Review gate attempt ${attempt}/${tries}: ${line}"
+              if [ "$decision" = "ok" ]; then
+                return 0
+              fi
+              if [ "$decision" != "skip" ]; then
+                echo "::error::Unexpected review gate result."
+                exit 1
+              fi
+              if [ "$attempt" -lt "$tries" ]; then
+                sleep 5
+              fi
+              attempt=$((attempt + 1))
+            done
+            echo "Not merging: ${line}"
+            exit 0
           }
 
           fetch_checks() {
+            # filter=latest is the current check run per name on this SHA.
             gh api --paginate \
-              "repos/${GH_REPO}/commits/${EXPECTED_SHA}/check-runs?per_page=100&filter=latest" \
-              --jq '.check_runs[] | {id, name, status, conclusion: (.conclusion // ""), details_url: (.details_url // ""), app: (.app.slug // "")} | @json'
+              "repos/${GH_REPO}/commits/${HEAD_SHA}/check-runs?filter=latest&per_page=100" \
+              --jq '.check_runs[] | {name: .name, status: .status, conclusion: .conclusion, details_url: .details_url}' \
+              > "$CHECKS_FILE"
+            # A queued workflow may not have a check run yet. Those runs are
+            # still unchecked, so they keep this job waiting.
+            gh api --paginate \
+              "repos/${GH_REPO}/actions/runs?head_sha=${HEAD_SHA}&per_page=100" \
+              --jq '.workflow_runs[] | {id: .id, name: .name, status: .status, conclusion: .conclusion, path: .path}' \
+              > "$WORKFLOW_RUNS_FILE"
+            printf '%s\n' "$GITHUB_RUN_ID" > "$OWN_RUN_IDS_FILE"
+            gh api --paginate \
+              "repos/${GH_REPO}/actions/workflows/${WORKFLOW_FILE}/runs?head_sha=${HEAD_SHA}&per_page=100" \
+              --jq '.workflow_runs[].id' >> "$OWN_RUN_IDS_FILE"
           }
 
-          # OPEN, not draft, CLEAN, and the head SHA still the approved SHA.
-          merge_allowed() {
-            local state="$1" draft="$2" merge_status="$3" head="$4" expected="$5"
-            [[ "${state}" == "OPEN" \
-              && "${draft}" == "false" \
-              && "${merge_status}" == "CLEAN" \
-              && -n "${expected}" \
-              && "${head}" == "${expected}" ]]
-          }
+          echo "Considering pull request #${PR_NUMBER} at ${HEAD_SHA} for author ${PR_AUTHOR}."
+          confirm_reviews_or_stop 4
 
-          merge_now() {
-            local merge_rc after
-            printf '%s\n' "Merging PR #${PR_NUMBER}: gh pr merge ${PR_NUMBER} --squash --delete-branch --match-head-commit ${EXPECTED_SHA}"
-            set +e
-            gh pr merge "${PR_NUMBER}" --squash --delete-branch --match-head-commit "${EXPECTED_SHA}"
-            merge_rc=$?
-            set -e
-            after=$(gh pr view "${PR_NUMBER}" --repo "${GH_REPO}" --json state --jq .state)
-            if [[ "${after}" == "MERGED" ]]; then
-              if [[ "${merge_rc}" -ne 0 ]]; then
-                printf '%s\n' "PR #${PR_NUMBER} is merged at ${EXPECTED_SHA}; gh exited ${merge_rc} after the merge"
-              else
-                printf '%s\n' "Merged PR #${PR_NUMBER} at ${EXPECTED_SHA}"
-              fi
-              exit 0
-            fi
-            # The command above is a direct merge. If it did not merge, do not
-            # leave repository auto-merge on as a fallback.
-            gh pr merge "${PR_NUMBER}" --disable-auto >/dev/null 2>&1 || true
-            die "Direct merge did not merge PR #${PR_NUMBER} (gh exit ${merge_rc}, state ${after}); not using auto-merge"
-          }
-
-          main() {
-            local own_json decision gate ids streak prev_passed_ids poll LAST_MERGE
-            require_env
-            load_pr
-            require_same_author "${PR_AUTHOR}" "${EVENT_AUTHOR}"
-            consider_pr
-            reviews_ok "${PR_AUTHOR}"
-            printf '%s\n' "Approval gate passed for PR #${PR_NUMBER} at ${EXPECTED_SHA}; waiting for check runs"
-
-            streak=0
-            prev_passed_ids=""
-            poll=0
-            LAST_MERGE=""
-            gate="none"
-            while (( SECONDS < POLL_DEADLINE_SECONDS )); do
-              poll=$((poll + 1))
-              load_pr
-              consider_pr
-              own_json=$(fetch_own_json)
-              decision=$(fetch_checks | check_decision "${own_json}" "${RUN_ID}")
-              gate=$(printf '%s\n' "${decision}" | jq -r '.gate')
-              ids=$(printf '%s\n' "${decision}" | jq -r '.ids')
-              printf 'poll %s: %s\n' "${poll}" "$(printf '%s\n' "${decision}" | jq -c '{gate, ids, pending, bad}')"
-
-              if [[ "${gate}" == "failed" ]]; then
-                die "Check runs failed on ${EXPECTED_SHA}; not merging ($(printf '%s\n' "${decision}" | jq -c '.bad'))"
-              fi
-              if [[ "${gate}" == "none" && "${SECONDS}" -ge "${NO_CHECKS_GRACE_SECONDS}" ]]; then
-                die "No check runs other than this workflow reported on ${EXPECTED_SHA}; refusing to merge unchecked"
-              fi
-
-              if [[ "${gate}" == "passed" && -n "${ids}" && "${ids}" == "${prev_passed_ids}" ]]; then
-                streak=$((streak + 1))
-              elif [[ "${gate}" == "passed" && -n "${ids}" ]]; then
-                streak=1
-                prev_passed_ids="${ids}"
-              else
-                streak=0
-                prev_passed_ids=""
-              fi
-
-              if [[ "${streak}" -ge "${STABLE_PASSES}" ]]; then
-                # Re-check reviews in case a changes request arrived while waiting.
-                reviews_ok "${PR_AUTHOR}"
-                # Re-read state, mergeStateStatus, and head SHA immediately
-                # before the merge command. Nothing is fetched between this
-                # read and gh pr merge except the condition below.
-                load_pr
-                consider_pr
-                if merge_allowed "${PR_STATE}" "${PR_DRAFT}" "${PR_MERGE}" "${PR_HEAD}" "${EXPECTED_SHA}"; then
-                  merge_now
-                fi
-                LAST_MERGE="${PR_MERGE}"
-                printf '%s\n' "Checks are green on ${EXPECTED_SHA} but mergeStateStatus=${PR_MERGE}; not merging yet"
-              fi
-
-              sleep "${POLL_INTERVAL_SECONDS}"
-            done
-
-            if [[ "${gate}" == "passed" ]]; then
-              die "Polling deadline reached for ${EXPECTED_SHA}; checks were green but mergeStateStatus=${LAST_MERGE:-unknown}; not merging"
-            fi
-            die "Polling deadline reached for ${EXPECTED_SHA} (last gate: ${gate}); refusing to merge unchecked"
-          }
-
-          if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
-            main "$@"
+          read_pr
+          if [ "$PR_HEAD" != "$HEAD_SHA" ]; then
+            echo "Head SHA changed since the approval (${HEAD_SHA} -> ${PR_HEAD}); not merging."
+            exit 0
           fi
+          if [ "$PR_STATE" != "OPEN" ] || [ "$PR_DRAFT" = "true" ]; then
+            echo "Pull request is ${PR_STATE} (draft=${PR_DRAFT}); not merging."
+            exit 0
+          fi
+
+          # Poll every 30 seconds and stop at 25 minutes. Two green polls in a
+          # row are required so a workflow that has not registered its check
+          # run yet is not missed. The job timeout is 30 minutes.
+          poll_seconds=30
+          deadline=$(( $(date +%s) + 25 * 60 ))
+          none_grace_polls=10
+          pass_streak_required=2
+          poll=0
+          streak=0
+          none_polls=0
+          merge_fails=0
+          gate=none
+          detail=""
+
+          while [ "$(date +%s)" -lt "$deadline" ]; do
+            poll=$((poll + 1))
+            fetch_checks
+            line=$(python3 /tmp/decide.py checks-gate)
+            read -r gate _ detail <<< "$line"
+            echo "Poll ${poll}: ${line}"
+            if [ "$gate" != "passed" ] && [ "$gate" != "pending" ] && [ "$gate" != "failed" ] && [ "$gate" != "none" ]; then
+              echo "::error::Unexpected checks gate result."
+              exit 1
+            fi
+            if [ "$gate" = "failed" ]; then
+              echo "::error::Checks on ${HEAD_SHA} are not green (${detail}); not merging."
+              exit 1
+            fi
+            if [ "$gate" = "passed" ]; then
+              streak=$((streak + 1))
+              none_polls=0
+            else
+              streak=0
+              if [ "$gate" = "none" ]; then
+                none_polls=$((none_polls + 1))
+                if [ "$none_polls" -ge "$none_grace_polls" ]; then
+                  echo "::error::No checks reported on ${HEAD_SHA} after ${none_grace_polls} polls; not merging."
+                  exit 1
+                fi
+              else
+                none_polls=0
+              fi
+            fi
+
+            if [ "$streak" -ge "$pass_streak_required" ]; then
+              # Re-check reviews, then re-read state, draft, mergeStateStatus,
+              # and head SHA immediately before the merge command.
+              confirm_reviews_or_stop 2
+              read_pr
+              echo "Pre-merge read: state=${PR_STATE} draft=${PR_DRAFT} mergeStateStatus=${PR_MERGE} head=${PR_HEAD}"
+              if [ "$PR_HEAD" != "$HEAD_SHA" ]; then
+                echo "Head SHA changed from ${HEAD_SHA} to ${PR_HEAD}; not merging."
+                exit 0
+              fi
+              if [ "$PR_STATE" != "OPEN" ] || [ "$PR_DRAFT" = "true" ]; then
+                echo "Pull request is ${PR_STATE} (draft=${PR_DRAFT}); not merging."
+                exit 0
+              fi
+              if [ "$PR_MERGE" = "CLEAN" ]; then
+                echo "Approval and checks are green and the pull request is CLEAN. Merging #${PR_NUMBER} at ${HEAD_SHA}."
+                # Direct squash merge of this exact SHA. Not --auto, not --admin.
+                if gh pr merge "$PR_NUMBER" --squash --delete-branch --match-head-commit "$HEAD_SHA"; then
+                  echo "Merged pull request #${PR_NUMBER}."
+                  exit 0
+                fi
+                read_pr
+                if [ "$PR_STATE" = "MERGED" ]; then
+                  echo "Merged pull request #${PR_NUMBER}."
+                  exit 0
+                fi
+                merge_fails=$((merge_fails + 1))
+                echo "::warning::Merge command did not merge (${merge_fails}/3)."
+                if [ "$merge_fails" -ge 3 ]; then
+                  echo "::error::Merge command failed; not merging."
+                  exit 1
+                fi
+              elif [ "$PR_MERGE" = "DIRTY" ] || [ "$PR_MERGE" = "DRAFT" ] || [ "$PR_MERGE" = "BEHIND" ] || [ "$PR_MERGE" = "HAS_HOOKS" ]; then
+                echo "mergeStateStatus is ${PR_MERGE}; not merging."
+                exit 0
+              else
+                echo "mergeStateStatus is ${PR_MERGE}; waiting until it is CLEAN."
+              fi
+            fi
+            sleep "$poll_seconds"
+          done
+
+          echo "::error::Timed out after 25 minutes (last checks result: ${gate}). Not merging."
+          exit 1

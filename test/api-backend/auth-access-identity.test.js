@@ -1,6 +1,6 @@
 /**
  * Access identity linking: same email + new Access sub must map to one user
- * without overwriting users.supabase_id (which would orphan prior data).
+ * without overwriting users.access_subject (which would orphan prior data).
  */
 
 import { jest, describe, it, expect, beforeEach, afterEach } from "@jest/globals";
@@ -19,7 +19,7 @@ describe("AuthService Access identity linking", () => {
       queries.push({ sql, params });
       const normalized = sql.replace(/\s+/g, " ").trim();
 
-      if (normalized.startsWith("SELECT id FROM users WHERE supabase_id")) {
+      if (normalized.startsWith("SELECT id FROM users WHERE access_subject")) {
         return auth.__byPrimarySub?.[params[0]] || null;
       }
       if (
@@ -31,7 +31,7 @@ describe("AuthService Access identity linking", () => {
       }
       if (
         normalized.startsWith(
-          "SELECT id, supabase_id FROM users WHERE email",
+          "SELECT id, access_subject FROM users WHERE email",
         )
       ) {
         return auth.__byEmail?.[params[0]] || null;
@@ -54,13 +54,13 @@ describe("AuthService Access identity linking", () => {
     delete process.env.CF_ACCESS_AUD;
   });
 
-  it("links a new Access sub for the same email without overwriting supabase_id", async () => {
+  it("links a new Access sub for the same email without overwriting access_subject", async () => {
     auth.__byPrimarySub = {};
     auth.__bySubject = {};
     auth.__byEmail = {
       "chris@example.com": {
         id: "user-1",
-        supabase_id: "otp-sub-original",
+        access_subject: "otp-sub-original",
       },
     };
 
@@ -76,7 +76,7 @@ describe("AuthService Access identity linking", () => {
       q.sql.replace(/\s+/g, " ").trim().startsWith("UPDATE users SET"),
     );
     expect(update).toBeDefined();
-    // First bind must NOT be the new Access sub — supabase_id stays put.
+    // First bind must NOT be the new Access sub — access_subject stays put.
     expect(update.params).not.toContain("google-sub-new");
     expect(update.params[update.params.length - 1]).toBe("user-1");
 
@@ -87,13 +87,128 @@ describe("AuthService Access identity linking", () => {
     expect(link.params).toEqual(["google-sub-new", "user-1"]);
   });
 
+  it("does not treat a missing email_verified claim as verified before validation", async () => {
+    auth.__byPrimarySub = {};
+    auth.__bySubject = {};
+    auth.__byEmail = {
+      "user@example.com": {
+        id: "user-1",
+        access_subject: "otp-sub-original",
+      },
+    };
+
+    await expect(
+      auth.resolveUserId("attacker-sub", {
+        email: "user@example.com",
+        name: "Attacker",
+      }),
+    ).rejects.toThrow(/email not verified/i);
+
+    expect(
+      queries.some((q) => q.sql.includes("INSERT INTO user_auth_subjects")),
+    ).toBe(false);
+  });
+
+  it("links a validated Access token that omits email_verified (#895)", async () => {
+    auth.__byPrimarySub = {};
+    auth.__bySubject = {};
+    auth.__byEmail = {
+      "user@example.com": {
+        id: "user-1",
+        access_subject: "otp-sub-original",
+      },
+    };
+    auth.logSecurityEvent = jest.fn().mockResolvedValue(undefined);
+    auth.createOrUpdateSession = jest.fn().mockResolvedValue({
+      id: "sess-1",
+      is_active: true,
+    });
+    const identityQuery = auth.runQuery.getMockImplementation();
+    auth.runQuery = jest.fn(async (sql, params) => {
+      const normalized = sql.replace(/\s+/g, " ").trim();
+      if (normalized.includes("is_suspended")) {
+        return { is_suspended: false };
+      }
+      return identityQuery(sql, params);
+    });
+
+    const payload = {
+      iss: "https://pistisai.cloudflareaccess.com",
+      sub: "google-sub-new",
+      aud: "test-aud",
+      email: "user@example.com",
+      type: "app",
+      exp: Math.floor(Date.now() / 1000) + 3600,
+    };
+
+    const result = await auth.validateToken(
+      "token",
+      { ip: "127.0.0.1", headers: {} },
+      payload,
+    );
+
+    expect(result.valid).toBe(true);
+    expect(payload.email_verified).toBe(true);
+    const link = queries.find((q) =>
+      q.sql.includes("INSERT INTO user_auth_subjects"),
+    );
+    expect(link).toBeDefined();
+    expect(link.params).toEqual(["google-sub-new", "user-1"]);
+    const update = queries.find((q) =>
+      q.sql.replace(/\s+/g, " ").trim().startsWith("UPDATE users SET"),
+    );
+    expect(update.params).not.toContain("google-sub-new");
+  });
+
+  it("still refuses linking when a validated payload sets email_verified false", async () => {
+    auth.__byPrimarySub = {};
+    auth.__bySubject = {};
+    auth.__byEmail = {
+      "user@example.com": {
+        id: "user-1",
+        access_subject: "otp-sub-original",
+      },
+    };
+    auth.logSecurityEvent = jest.fn().mockResolvedValue(undefined);
+    auth.createOrUpdateSession = jest.fn();
+    const identityQuery = auth.runQuery.getMockImplementation();
+    auth.runQuery = jest.fn(async (sql, params) => {
+      const normalized = sql.replace(/\s+/g, " ").trim();
+      if (normalized.includes("is_suspended")) {
+        return { is_suspended: false };
+      }
+      return identityQuery(sql, params);
+    });
+
+    const result = await auth.validateToken(
+      "token",
+      { ip: "127.0.0.1", headers: {} },
+      {
+        iss: "https://pistisai.cloudflareaccess.com",
+        sub: "attacker-sub",
+        aud: "test-aud",
+        email: "user@example.com",
+        type: "app",
+        email_verified: false,
+        exp: Math.floor(Date.now() / 1000) + 3600,
+      },
+    );
+
+    expect(result.valid).toBe(false);
+    expect(result.error).toMatch(/email not verified/i);
+    expect(auth.createOrUpdateSession).not.toHaveBeenCalled();
+    expect(
+      queries.some((q) => q.sql.includes("INSERT INTO user_auth_subjects")),
+    ).toBe(false);
+  });
+
   it("refuses email-based linking when email_verified is not true", async () => {
     auth.__byPrimarySub = {};
     auth.__bySubject = {};
     auth.__byEmail = {
       "chris@example.com": {
         id: "user-1",
-        supabase_id: "otp-sub-original",
+        access_subject: "otp-sub-original",
       },
     };
 
@@ -110,7 +225,7 @@ describe("AuthService Access identity linking", () => {
     ).toBe(false);
   });
 
-  it("resolves via user_auth_subjects when primary supabase_id differs", async () => {
+  it("resolves via user_auth_subjects when primary access_subject differs", async () => {
     auth.__byPrimarySub = {};
     auth.__bySubject = {
       "google-sub-new": { id: "user-1" },

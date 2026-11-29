@@ -5,8 +5,15 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config/app_config.dart';
 import '../database/local_brain_key_store.dart';
+import 'deployment_profile.dart';
 
 enum BackendType { hermes }
+
+/// A transient keychain/key-store read failure. Distinct from "no token
+/// stored" so startup never overwrites an existing hub token (#981).
+class SecureVaultReadFailure implements Exception {
+  const SecureVaultReadFailure();
+}
 
 class SettingsPreferenceService {
   SettingsPreferenceService({LocalBrainKeyVault? secureVault})
@@ -24,6 +31,10 @@ class SettingsPreferenceService {
   static const String _analyticsKey = 'settings_analytics_enabled';
   static const String _crashReportingKey = 'settings_crash_reporting_enabled';
   static const String _usageStatsKey = 'settings_usage_stats_enabled';
+  static const String _deploymentProfileKey = 'settings_deployment_profile';
+  static const String _accessProfileIdKey = 'settings_access_profile_id';
+  static const String _accessProfileCustomizedKey =
+      'settings_access_profile_customized';
   static const String _cloudServicesKey = 'settings_cloud_services_enabled';
   static const String _cloudLlmProvidersKey =
       'settings_cloud_llm_providers_enabled';
@@ -91,7 +102,13 @@ class SettingsPreferenceService {
   static const String _hermesEnabledKey = 'settings_hermes_enabled';
   static const String _hermesUrlKey = 'settings_hermes_url';
   static const String _hermesApiKeyKey = 'settings_hermes_api_key';
-  static const String _setupWizardDeferredKey = 'settings_setup_wizard_deferred';
+  // Opt-in remote hub access for the phone (#861). The flag lives in prefs
+  // (it is a visible consent choice); the bearer token lives in the keystore.
+  static const String _remoteHubAccessKey =
+      'settings_remote_hub_access_enabled';
+  static const String _remoteHubTokenKey = 'settings_remote_hub_token';
+  static const String _setupWizardDeferredKey =
+      'settings_setup_wizard_deferred';
 
   // Mobile Settings
   static const String _biometricAuthKey = 'settings_biometric_auth_enabled';
@@ -174,6 +191,37 @@ class SettingsPreferenceService {
   /// Whether the app may talk to the hosted cloud service (device registry
   /// and heartbeat, brain sync). Off unless the user chooses the cloud:
   /// nothing about the device leaves it by default.
+  /// Deployment profile (#1128). Personal unless the user chose sealed.
+  Future<DeploymentProfile> getDeploymentProfile() async {
+    final prefs = await SharedPreferences.getInstance();
+    return DeploymentProfile.fromStorage(prefs.getString(_deploymentProfileKey));
+  }
+
+  Future<void> setDeploymentProfile(DeploymentProfile profile) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_deploymentProfileKey, profile.name);
+  }
+
+  /// The access profile chosen in the first-run wizard (#1205), or null when
+  /// none was applied. It records the choice; the settings it covers are the
+  /// source of truth for what is on.
+  Future<String?> getAccessProfileId() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(_accessProfileIdKey);
+  }
+
+  /// True when the stored profile was changed by hand or not fully applied.
+  Future<bool> isAccessProfileCustomized() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_accessProfileCustomizedKey) ?? false;
+  }
+
+  Future<void> setAccessProfile(String id, {required bool customized}) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_accessProfileIdKey, id);
+    await prefs.setBool(_accessProfileCustomizedKey, customized);
+  }
+
   Future<bool> isCloudServicesEnabled() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getBool(_cloudServicesKey) ?? false;
@@ -182,6 +230,24 @@ class SettingsPreferenceService {
   Future<void> setCloudServicesEnabled(bool value) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_cloudServicesKey, value);
+  }
+
+  /// Cloud model APIs (Zhipu, Moonshot, Gemini). Both switches must be on.
+  Future<bool> isCloudModelApiAllowed() async {
+    if (!await isCloudServicesEnabled()) return false;
+    return isCloudLlmProvidersEnabled();
+  }
+
+  /// Microsoft online speech. Both switches must be on.
+  Future<bool> isMicrosoftSpeechOutboundAllowed() async {
+    if (!await isCloudServicesEnabled()) return false;
+    return isMicrosoftSpeechEnabled();
+  }
+
+  /// Crash reports and the web diagnostic-log upload. Both switches must be on.
+  Future<bool> isTelemetryUploadAllowed() async {
+    if (!await isCloudServicesEnabled()) return false;
+    return isCrashReportingEnabled();
   }
 
   /// Whether optional cloud LLM providers (Zhipu, Moonshot, Gemini) may run.
@@ -591,6 +657,55 @@ class SettingsPreferenceService {
       await _secureVault.write(_hermesApiKeyKey, value);
       await prefs.remove(_hermesApiKeyKey);
     }
+  }
+
+  /// Opt-in remote hub access (#861, #805). Off by default: the embedded
+  /// router stays on loopback until the user explicitly allows other devices.
+  /// Changing it takes effect on the next app restart, when the router binds.
+  Future<bool> isRemoteHubAccessEnabled() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_remoteHubAccessKey) ?? false;
+  }
+
+  Future<void> setRemoteHubAccessEnabled(bool value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_remoteHubAccessKey, value);
+  }
+
+  /// Stable bearer token for the router when remote access is enabled.
+  /// Stored in the OS keystore, never in plaintext SharedPreferences.
+  Future<String?> getRemoteHubToken({bool throwOnReadError = false}) async {
+    try {
+      final secure = await _secureVault.read(_remoteHubTokenKey);
+      if (secure != null && secure.isNotEmpty) return secure;
+    } catch (e) {
+      debugPrint('[SettingsPreference] Secure router token read failed: $e');
+      if (throwOnReadError) throw const SecureVaultReadFailure();
+    }
+    return null;
+  }
+
+  /// Returns the stable hub token, minting it only when the keystore confirms
+  /// there is no token. A transient keychain read failure returns null
+  /// without writing, so paired phones are not silently dropped by a new
+  /// secret (#981).
+  Future<String?> ensureRemoteHubToken({
+    required String Function() generate,
+  }) async {
+    String? existing;
+    try {
+      existing = await getRemoteHubToken(throwOnReadError: true);
+    } on SecureVaultReadFailure {
+      return null;
+    }
+    if (existing != null && existing.isNotEmpty) return existing;
+    final token = generate();
+    await setRemoteHubToken(token);
+    return token;
+  }
+
+  Future<void> setRemoteHubToken(String value) async {
+    await _secureVault.write(_remoteHubTokenKey, value);
   }
 
   Future<bool> isSetupWizardDeferred() async {

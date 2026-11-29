@@ -2,9 +2,9 @@
 
 Product description: [README](../../README.md).
 
-Pistisai is a local-first companion shell for Hermes, OpenClaw, and compatible private agent runtimes. It gives the selected agent runtime a secure channel to you, plus controlled access to desktop, vision, voice, avatar, and multi-device sync features.
+Pistisai is a local-first companion shell for Hermes. It gives Hermes a secure channel to you, plus controlled access to desktop, vision, voice, avatar, and multi-device sync features.
 
-The setup wizard decides which agent runtime and device path to use. There is no universal default runtime. Hermes is the first agent runtime path used for current testing, while OpenClaw remains a supported agent runtime and the original integration target.
+The setup wizard connects to Hermes and asks where that runtime lives. OpenClaw is an optional harness (skill package). It is not a wizard choice, and the app has no OpenClaw backend type.
 
 Ollama, LM Studio, and similar local model servers are optional support model providers. They can help with memory, embeddings, summarization, classification, OCR cleanup, and speech helpers, but they are not the main agent endpoint.
 
@@ -15,12 +15,14 @@ Ollama, LM Studio, and similar local model servers are optional support model pr
 Pistisai is organized around core capabilities:
 
 1. **Secure Agent Channel** - The main window is a direct, low-friction channel to the selected agent runtime.
-2. **Avatar And Voice Companion** - A sidecar companion window for avatar presence and voice interaction.
+2. **Avatar And Voice Companion (Phase 2)** - A sidecar companion window for avatar presence and voice interaction. It is in the app, but deferred until chat works well and not part of the current core scope.
 3. **Desktop Control** - Permissioned hands-on access to the current desktop.
 4. **Vision** - Screen, region, OCR, and camera understanding.
 5. **Agent Runtime Management** - Runtime discovery, health, tools, sessions, and agent lifecycle.
 6. **Local Intelligence Support** - Optional local model providers for app-owned memory and background features.
 7. **Secure Device Mesh** - Tailscale-first connectivity and optional cloud sync across your devices.
+
+The product's current core scope (a universal baseline for any business) and what is available today versus planned are listed in the [Features Guide](FEATURES_GUIDE.md#-product-scope).
 
 Agent management is still available, but it is not the first thing in the interface. The first screen should feel like a secure conversation path to the active agent runtime.
 
@@ -33,9 +35,8 @@ Agent management is still available, but it is not the first thing in the interf
 When you first launch Pistisai, the setup wizard guides you through the decisions that matter:
 
 1. **Choose an agent runtime**
-   - Hermes on this machine or another device
-   - OpenClaw Gateway
-   - Compatible custom agent gateway
+   - Hermes on this machine or another device. This is the only choice the setup wizard offers.
+   - OpenClaw is an optional harness (skill package). It is not a wizard choice, and the app has no OpenClaw backend type.
    - Pistisai-hosted agent runtime (setup-model placeholder; no verified hosted service)
 
 2. **Choose where the agent runtime lives**
@@ -66,8 +67,8 @@ The app can discover or configure agent runtimes:
 
 | Runtime | Typical Endpoint | Notes |
 | --- | --- | --- |
-| Hermes | `127.0.0.1:8642` (wizard-configured) | First agent runtime path for current testing |
-| OpenClaw Gateway | `localhost:18789` | Supported original integration |
+| Hermes | `127.0.0.1:8642` (wizard-configured) | The only runtime the wizard and `BackendType` support |
+| OpenClaw | `localhost:18789` | Optional harness. Not discovered and not a wizard choice |
 | Custom agent gateway | User supplied | Private compatible agent runtime |
 | Hosted agent runtime | `pistisai_hosted` model value | Placeholder only; no verified hosted service in this repo |
 
@@ -175,7 +176,7 @@ Tailscale is the preferred secure transport. Instead of maintaining a separate c
 ### Typical Layouts
 
 - Laptop app connects to Hermes running on the same laptop.
-- Desktop app connects to Hermes or OpenClaw running on a workstation in the same tailnet.
+- Desktop app connects to Hermes running on a workstation in the same tailnet.
 - Phone or web session connects through a per-user cloud connector that has joined the user's tailnet.
 - The `pistisai_hosted` value is a setup-model placeholder; no hosted container service is verified here.
 - Optional Ollama/LM Studio support model providers run on local hardware for memory/background features.
@@ -204,7 +205,7 @@ Tailscale is the preferred secure transport. Instead of maintaining a separate c
 ### Agent Runtime Settings
 
 - Add, remove, and test agent runtime endpoints
-- Configure Hermes, OpenClaw, custom agent gateways, or a manual URL (the hosted value is a placeholder)
+- Configure the Hermes endpoint (the hosted value is a placeholder and is not a verified service)
 - Set preferred agent runtime per device
 - Review detected capabilities
 

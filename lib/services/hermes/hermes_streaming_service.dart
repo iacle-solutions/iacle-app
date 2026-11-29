@@ -10,6 +10,9 @@ import '../../models/agent_event.dart';
 import '../../models/conversation.dart';
 import '../../models/message.dart';
 import '../../models/streaming_message.dart';
+import '../agent_session/harness_approval_sink.dart';
+import '../agent_session/harness_event.dart';
+import '../agent_session/hermes_owned_session.dart';
 import '../streaming_service.dart';
 import 'hermes_session_transcript.dart';
 import '../../utils/logger.dart';
@@ -27,7 +30,7 @@ import '../../utils/logger.dart';
 /// There is no generic `api_server` / `/v1/runs` chat path.
 class HermesStreamingService extends StreamingService {
   String _baseUrl;
-  final String? _apiKey;
+  String? _apiKey;
 
   /// HTTP client — kept alive for connection pooling.
   http.Client? _client;
@@ -54,16 +57,49 @@ class HermesStreamingService extends StreamingService {
       StreamController<AgentEvent>.broadcast();
 
   /// Hermes session ids keyed by the app conversation id (`pistisai`).
+  ///
+  /// This is an adapter mapping only: the conversation itself lives in the
+  /// app's local store (#1065). The mapping is reused across polls and
+  /// re-resolved when the runtime answers 404, when it is older than
+  /// [_mappingRefreshInterval], or when a turn's reply does not show up in
+  /// the mapped session (the runtime may have started a new session).
   final Map<String, String> _runtimeSessionsByConversation = {};
+  final Map<String, DateTime> _runtimeSessionBoundAt = {};
+  final Duration _mappingRefreshInterval;
+
+  /// Still accepted by callers. Owned sessions are not re-listed when it elapses.
+  @visibleForTesting
+  Duration get mappingRefreshInterval => _mappingRefreshInterval;
+
+  /// Chats already logged as "no runtime session yet", so the pre-first-turn
+  /// state is logged once instead of on every poll.
+  final Set<String> _loggedNoSession = {};
 
   /// Hermes session currently bound to [conversationId], if any.
   String? runtimeSessionIdFor(String conversationId) =>
       _runtimeSessionsByConversation[conversationId];
 
+  /// Restores a mapping saved in the local conversation store, so a restart
+  /// does not have to resolve it again. Ignored when one is already bound.
+  void restoreRuntimeSession(String conversationId, String? sessionId) {
+    if (_runtimeSessionsByConversation.containsKey(conversationId)) return;
+    _bindRuntimeSession(conversationId, sessionId);
+  }
+
+  /// Forgets the mapping for [conversationId] (for example after a local
+  /// data wipe). The next read resolves it again.
+  void clearRuntimeSession(String conversationId) {
+    _runtimeSessionsByConversation.remove(conversationId);
+    _runtimeSessionBoundAt.remove(conversationId);
+    _loggedNoSession.remove(conversationId);
+  }
+
   void _bindRuntimeSession(String conversationId, String? sessionId) {
     final trimmed = sessionId?.trim();
     if (trimmed == null || trimmed.isEmpty) return;
     _runtimeSessionsByConversation[conversationId] = trimmed;
+    _runtimeSessionBoundAt[conversationId] = DateTime.now();
+    _loggedNoSession.remove(conversationId);
   }
 
   String _sessionForConversation(String conversationId) =>
@@ -74,10 +110,12 @@ class HermesStreamingService extends StreamingService {
     String? apiKey,
     http.Client? client,
     Duration transcriptFetchTimeout = const Duration(seconds: 30),
+    Duration mappingRefreshInterval = const Duration(minutes: 1),
   })  : _baseUrl = baseUrl ?? 'http://127.0.0.1:8642',
         _apiKey = apiKey,
         _client = client,
-        _transcriptFetchTimeout = transcriptFetchTimeout;
+        _transcriptFetchTimeout = transcriptFetchTimeout,
+        _mappingRefreshInterval = mappingRefreshInterval;
 
   String get baseUrl => _baseUrl;
 
@@ -90,6 +128,14 @@ class HermesStreamingService extends StreamingService {
     _baseUrl = trimmed.endsWith('/')
         ? trimmed.substring(0, trimmed.length - 1)
         : trimmed;
+  }
+
+  /// Apply a bearer key after pairing with a remote hub (#981). Without
+  /// this the live client omits Authorization until the app restarts.
+  void updateApiKey(String key) {
+    final trimmed = key.trim();
+    if (trimmed.isEmpty) return;
+    _apiKey = trimmed;
   }
 
   /// Stream of structured agent events for consumers who want full
@@ -200,249 +246,330 @@ class HermesStreamingService extends StreamingService {
       return;
     }
 
-    yield* _streamViaPistisaiChannel(
+    yield* _streamViaOwnedSession(
       prompt: prompt,
       model: model,
       conversationId: conversationId,
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // First-class pistisai platform channel
-  // ---------------------------------------------------------------------------
+  HermesOwnedSessionApi _ownedApi() {
+    return HermesOwnedSessionApi(
+      baseUrl: _baseUrl,
+      headers: _headers,
+      client: _client ?? http.Client(),
+    );
+  }
 
-  /// Post to `/api/pistisai/messages` then poll the shared session transcript
-  /// for the assistant reply. No generic api_server / `/v1/runs` path.
-  Stream<StreamingMessage> _streamViaPistisaiChannel({
+  /// Creates an API-server-owned Hermes session when this channel has none.
+  ///
+  /// The id is an adapter mapping. It is not the channel's identity.
+  Future<String?> ensureOwnedSession(String channelId, {String? title}) async {
+    final mapped = _runtimeSessionsByConversation[channelId];
+    if (mapped != null && mapped.isNotEmpty) return mapped;
+    try {
+      final created = await _ownedApi().create(
+        title: title ?? channelId,
+        timeout: _transcriptFetchTimeout,
+      );
+      if (created == null) return null;
+      _bindRuntimeSession(channelId, created);
+      return created;
+    } catch (e) {
+      appLogger.error('[Hermes] Could not create an API session', error: e);
+      return null;
+    }
+  }
+
+  /// One synchronous turn on an API-server-owned session (#1066).
+  Future<String?> postOwnedSessionChat({
+    required String sessionId,
+    required String message,
+  }) async {
+    try {
+      return await _ownedApi().chat(sessionId: sessionId, message: message);
+    } catch (e) {
+      appLogger.error('[Hermes] Session chat failed', error: e);
+      return null;
+    }
+  }
+
+  /// Ends the API-server session. A missing session counts as ended.
+  Future<bool> deleteOwnedSession(String sessionId) async {
+    try {
+      return await _ownedApi().delete(sessionId);
+    } catch (e) {
+      appLogger.error('[Hermes] Session delete failed', error: e);
+      return false;
+    }
+  }
+
+  /// Where tool approval requests go so a person can answer them. Set by the
+  /// chat layer. While it is null, a request is denied at once: the app never
+  /// approves a tool call nobody saw.
+  HarnessApprovalSink? approvalSink;
+
+  /// Answers one pending approval (#1188). False when Hermes did not resolve
+  /// it (nothing pending any more, or it could not be reached).
+  Future<bool> respondApproval({
+    required String runId,
+    required String requestId,
+    required bool approve,
+  }) async {
+    try {
+      return await _ownedApi().respondApproval(
+        runId: runId,
+        requestId: requestId,
+        approve: approve,
+      );
+    } catch (e) {
+      appLogger.error('[Hermes] Approval response failed', error: e);
+      return false;
+    }
+  }
+
+  /// Token and tool events for one turn (#1068).
+  ///
+  /// An approval request is also handed to [approvalSink], and the sink hears
+  /// when the turn ends so it can drop requests nobody can answer any more.
+  Stream<HarnessEvent> streamOwnedSessionChat({
+    required String channelId,
+    required String sessionId,
+    required String message,
+    void Function(String runId)? onRunId,
+  }) {
+    // A controller, not async*: cancelling the listener must close the HTTP
+    // stream at once (that is how a stop interrupts the run).
+    StreamSubscription<HarnessEvent>? inner;
+    late final StreamController<HarnessEvent> out;
+    var ended = false;
+    void end() {
+      if (ended) return;
+      ended = true;
+      approvalSink?.onRunEnded(channelId);
+    }
+
+    out = StreamController<HarnessEvent>(
+      onListen: () {
+        inner = _ownedApi()
+            .chatStream(
+              channelId: channelId,
+              sessionId: sessionId,
+              message: message,
+              onRunId: onRunId,
+            )
+            .listen(
+          (event) {
+            if (event is HarnessApprovalRequested) {
+              final sink = approvalSink;
+              if (sink == null) {
+                unawaited(respondApproval(
+                  runId: event.runId,
+                  requestId: event.requestId,
+                  approve: false,
+                ));
+              } else {
+                unawaited(sink.onApprovalRequested(event));
+              }
+            }
+            out.add(event);
+          },
+          onError: out.addError,
+          onDone: () {
+            end();
+            out.close();
+          },
+        );
+      },
+      onPause: () => inner?.pause(),
+      onResume: () => inner?.resume(),
+      onCancel: () async {
+        end();
+        await inner?.cancel();
+      },
+    );
+    return out.stream;
+  }
+
+  /// Asks Hermes to stop a running turn (`POST /v1/runs/{run_id}/stop`) with
+  /// the same loopback client and key as the turn itself. False when the
+  /// request failed; the caller still closes the stream, which interrupts
+  /// the run too.
+  Future<bool> stopOwnedRun(String runId) async {
+    try {
+      return await _ownedApi().stopRun(runId);
+    } catch (e) {
+      appLogger.error('[Hermes] Could not stop the run', error: e);
+      return false;
+    }
+  }
+
+  /// The pre-migration pistisai transcript, ignoring any API-server session
+  /// this app created. Used once to import history (#1067).
+  Future<List<Message>?> fetchLegacyPistisaiTranscript() async {
+    try {
+      final id = await _resolvePistisaiSessionId();
+      if (id == null) return const [];
+      final client = _client ?? http.Client();
+      final response = await client.get(
+        Uri.parse(
+          '$_baseUrl/api/sessions/${Uri.encodeComponent(id)}/messages'
+          '?order=oldest&limit=500',
+        ),
+        headers: {..._headers(), 'Accept': 'application/json'},
+      ).timeout(const Duration(seconds: 8));
+      if (response.statusCode == 404) return const [];
+      if (response.statusCode != 200) return null;
+      return messagesFromHermesSessionBody(response.body);
+    } catch (e) {
+      appLogger.error('[Hermes] Legacy transcript import failed', error: e);
+      return null;
+    }
+  }
+
+  /// Post one turn to an API-server-owned session and yield the reply.
+  ///
+  /// When [streamTokens] is false the reply is one chunk from
+  /// `POST /api/sessions/{id}/chat`. When it is true, deltas come from
+  /// `/chat/stream`.
+  Stream<StreamingMessage> _streamViaOwnedSession({
     required String prompt,
     required String model,
     required String conversationId,
+    bool streamTokens = true,
   }) async* {
-    final client = _client ?? http.Client();
     final messageId = DateTime.now().millisecondsSinceEpoch.toString();
-    int sequence = 0;
-    // The UI chat id (`pistisai`) is the platform chat_id; Hermes derives the
-    // session key `agent:main:pistisai:dm:<chat_id>` itself. Never post a
-    // resolved Hermes session id here — that would open a new chat/session.
-    final chatId = conversationId;
-
-    _connection = StreamingConnection.streaming(_baseUrl);
-    notifyListeners();
-
-    // Snapshot assistant message ids already in the transcript so we can
-    // detect the new reply after inbound dispatch.
-    final beforeIds = <String>{};
-    try {
-      final existing = await fetchSessionMessages(conversationId);
-      if (existing != null) {
-        for (final message in existing) {
-          if (message.role == MessageRole.assistant) {
-            beforeIds.add(message.id);
-          }
-        }
-      }
-    } catch (e) {
-      appLogger.warning('[Hermes] pre-send transcript snapshot failed: $e');
+    var sequence = 0;
+    final sessionId = await ensureOwnedSession(conversationId);
+    if (sessionId == null) {
+      final errorMsg = StreamingMessage.error(
+        id: messageId,
+        conversationId: conversationId,
+        error: '${Brand.current.productName} could not open a Hermes session. '
+            'Check the hub connection and try again.',
+        sequence: sequence++,
+      );
+      _messageController.add(errorMsg);
+      yield errorMsg;
+      return;
     }
 
-    if (_personalityPending) {
-      await _flushPersonality();
-    }
-
-    try {
-      final response = await client
-          .post(
-            Uri.parse('$_baseUrl/api/pistisai/messages'),
-            headers: {
-              ..._headers(),
-              'Accept': 'application/json',
-            },
-            body: jsonEncode({
-              'message': prompt,
-              'conversation_id': chatId,
-              'user_id': 'operator',
-              'user_name': 'operator',
-              'message_id': messageId,
-            }),
-          )
-          .timeout(const Duration(seconds: 15));
-
-      if (response.statusCode != 200) {
-        final errorBody = response.body;
-        appLogger.error(
-          '[Hermes] pistisai messages error ${response.statusCode}: $errorBody',
-        );
+    if (!streamTokens) {
+      final text = await postOwnedSessionChat(
+        sessionId: sessionId,
+        message: prompt,
+      );
+      if (text == null) {
         final errorMsg = StreamingMessage.error(
           id: messageId,
           conversationId: conversationId,
-          error:
-              '${Brand.current.productName} channel failed (${response.statusCode}): $errorBody',
+          error: '${Brand.current.productName} could not read the agent '
+              'transcript. Check the hub connection and try again.',
           sequence: sequence++,
         );
         _messageController.add(errorMsg);
         yield errorMsg;
         return;
       }
-
-      appLogger.info(
-        '[Hermes] Posted to pistisai channel chat_id=$chatId '
-        '(session key agent:main:pistisai:dm:$chatId)',
-      );
-    } on TimeoutException {
-      final errorMsg = StreamingMessage.error(
+      if (text.isNotEmpty) {
+        final chunk = StreamingMessage.chunk(
+          id: messageId,
+          conversationId: conversationId,
+          chunk: text,
+          sequence: sequence++,
+          model: model == 'default' ? 'hermes-agent' : model,
+        );
+        _messageController.add(chunk);
+        yield chunk;
+      }
+      final complete = StreamingMessage.complete(
         id: messageId,
         conversationId: conversationId,
-        error: '${Brand.current.productName} channel timed out posting message',
         sequence: sequence++,
+        model: model == 'default' ? 'hermes-agent' : model,
       );
-      _messageController.add(errorMsg);
-      yield errorMsg;
-      return;
-    } catch (e) {
-      final errorMsg = StreamingMessage.error(
-        id: messageId,
-        conversationId: conversationId,
-        error: '${Brand.current.productName} channel post failed: $e',
-        sequence: sequence++,
-      );
-      _messageController.add(errorMsg);
-      yield errorMsg;
+      _messageController.add(complete);
+      yield complete;
       return;
     }
 
-    // Poll the harness transcript for the new assistant reply.
-    const pollInterval = Duration(milliseconds: 750);
-    const maxWait = Duration(minutes: 10);
-    final deadline = DateTime.now().add(maxWait);
-    var lastReadableFetch = DateTime.now();
-    String lastEmitted = '';
-    bool sawReply = false;
-
-    while (DateTime.now().isBefore(deadline)) {
-      await Future<void>.delayed(pollInterval);
-      final harness = await fetchSessionMessages(conversationId);
-      if (harness == null) {
-        // A null means the transcript could not be read at all. A 404 (no
-        // session yet) is an empty list and is a legitimate "still waiting"
-        // state — only real read failures count toward the fail-fast budget.
-        if (DateTime.now().difference(lastReadableFetch) >=
-            _transcriptFetchTimeout) {
-          appLogger.error(
-            '[Hermes] Transcript unreadable for '
-            '${_transcriptFetchTimeout.inSeconds}s; failing the turn',
-          );
-          final errorMsg = StreamingMessage.error(
-            id: messageId,
-            conversationId: conversationId,
-            error: '${Brand.current.productName} could not read the agent '
-                'transcript. Check the hub connection and try again.',
-            sequence: sequence++,
-          );
-          _messageController.add(errorMsg);
-          yield errorMsg;
-          return;
-        }
-        continue;
-      }
-      lastReadableFetch = DateTime.now();
-
-      Message? newest;
-      for (final message in harness.reversed) {
-        if (message.role != MessageRole.assistant) continue;
-        if (beforeIds.contains(message.id)) continue;
-        newest = message;
-        break;
-      }
-      if (newest == null) continue;
-
-      sawReply = true;
-      final content = newest.content;
-      if (content != lastEmitted) {
-        final extended = content.startsWith(lastEmitted);
-        final replaces = !extended && lastEmitted.isNotEmpty;
-        final delta =
-            extended ? content.substring(lastEmitted.length) : content;
-        lastEmitted = content;
-        if (delta.isNotEmpty) {
+    var sawText = false;
+    await for (final event in streamOwnedSessionChat(
+      channelId: conversationId,
+      sessionId: sessionId,
+      message: prompt,
+    )) {
+      switch (event) {
+        case HarnessDelta(:final text):
+          sawText = true;
           final chunk = StreamingMessage.chunk(
             id: messageId,
             conversationId: conversationId,
-            chunk: replaces ? content : delta,
-            replacesContent: replaces,
+            chunk: text,
             sequence: sequence++,
             model: model == 'default' ? 'hermes-agent' : model,
           );
           _messageController.add(chunk);
           yield chunk;
-        }
-      }
-
-      // Heuristic: once we have assistant text and the last harness row is
-      // that assistant (not a newer user turn), treat the turn as complete.
-      if (content.trim().isNotEmpty && harness.last.id == newest.id) {
-        // Give the agent a short settle window for late tool/final text.
-        await Future<void>.delayed(const Duration(milliseconds: 1200));
-        final settled = await fetchSessionMessages(conversationId);
-        if (settled == null) break;
-        Message? settledNewest;
-        for (final message in settled.reversed) {
-          if (message.role != MessageRole.assistant) continue;
-          if (beforeIds.contains(message.id)) continue;
-          settledNewest = message;
+        case HarnessToolStarted(:final toolName):
+          _agentEventController.add(AgentToolStarted(
+            runId: sessionId,
+            timestamp: DateTime.now().millisecondsSinceEpoch / 1000,
+            tool: toolName,
+          ));
+        case HarnessToolFinished(:final toolName, :final failed):
+          _agentEventController.add(AgentToolCompleted(
+            runId: sessionId,
+            timestamp: DateTime.now().millisecondsSinceEpoch / 1000,
+            tool: toolName,
+            duration: 0,
+            isError: failed,
+          ));
+        case HarnessApprovalRequested():
+          // A person answers through approvalSink; nothing to show here.
           break;
-        }
-        if (settledNewest != null &&
-            settledNewest.content == lastEmitted &&
-            settled.last.id == settledNewest.id) {
-          break;
-        }
-        if (settledNewest != null && settledNewest.content != lastEmitted) {
-          final content2 = settledNewest.content;
-          final extended = content2.startsWith(lastEmitted);
-          final replaces = !extended && lastEmitted.isNotEmpty;
-          final delta =
-              extended ? content2.substring(lastEmitted.length) : content2;
-          lastEmitted = content2;
-          if (delta.isNotEmpty) {
-            final chunk = StreamingMessage.chunk(
-              id: messageId,
-              conversationId: conversationId,
-              chunk: replaces ? content2 : delta,
-              replacesContent: replaces,
-              sequence: sequence++,
-              model: model == 'default' ? 'hermes-agent' : model,
-            );
-            _messageController.add(chunk);
-            yield chunk;
-          }
-        }
-        break;
+        case HarnessMessageCompleted():
+          final complete = StreamingMessage.complete(
+            id: messageId,
+            conversationId: conversationId,
+            sequence: sequence++,
+            model: model == 'default' ? 'hermes-agent' : model,
+          );
+          _messageController.add(complete);
+          yield complete;
+          return;
+        case HarnessCancelled():
+          final complete = StreamingMessage.complete(
+            id: messageId,
+            conversationId: conversationId,
+            sequence: sequence++,
+            model: model == 'default' ? 'hermes-agent' : model,
+          );
+          _messageController.add(complete);
+          yield complete;
+          return;
+        case HarnessError(:final code, :final message):
+          final errorMsg = StreamingMessage.error(
+            id: messageId,
+            conversationId: conversationId,
+            error: message ?? code.name,
+            sequence: sequence++,
+          );
+          _messageController.add(errorMsg);
+          yield errorMsg;
+          return;
       }
     }
-
-    if (!sawReply) {
+    if (!sawText) {
       final errorMsg = StreamingMessage.error(
         id: messageId,
         conversationId: conversationId,
-        error:
-            '${Brand.current.productName} channel produced no assistant reply',
-        sequence: sequence++,
+        error: '${Brand.current.productName} channel produced no assistant reply',
+        sequence: sequence,
       );
       _messageController.add(errorMsg);
       yield errorMsg;
-      return;
     }
-
-    final complete = StreamingMessage.complete(
-      id: messageId,
-      conversationId: conversationId,
-      sequence: sequence++,
-      model: model == 'default' ? 'hermes-agent' : model,
-    );
-    _messageController.add(complete);
-    yield complete;
-    _connection = StreamingConnection.connected(_baseUrl);
-    notifyListeners();
   }
 
   // ---------------------------------------------------------------------------
@@ -462,7 +589,7 @@ class HermesStreamingService extends StreamingService {
     if (!_connection.isActive) return null;
 
     final buffer = StringBuffer();
-    await for (final message in _streamViaPistisaiChannel(
+    await for (final message in _streamViaOwnedSession(
       prompt: prompt,
       model: model,
       conversationId: conversationId,
@@ -479,7 +606,15 @@ class HermesStreamingService extends StreamingService {
   /// Every Pistisai device uses the same UI channel id (`pistisai`).
   /// Returns an empty list when the session does not exist yet, and null when
   /// the harness cannot be read.
-  Future<List<Message>?> fetchSessionMessages(String sessionId) async {
+  ///
+  /// For the pistisai channel, the Hermes session id is read from the adapter
+  /// mapping. With no mapping, it is resolved; when nothing is found (no
+  /// first turn yet) no transcript request is made at all. [refreshMapping]
+  /// forces a new resolution even when a mapping exists.
+  Future<List<Message>?> fetchSessionMessages(
+    String sessionId, {
+    bool refreshMapping = false,
+  }) async {
     try {
       final client = _client ?? http.Client();
       final runtimeId = _sessionForConversation(sessionId);
@@ -499,14 +634,36 @@ class HermesStreamingService extends StreamingService {
 
       // The pistisai DM key (`agent:main:pistisai:dm:<chat_id>`) is not
       // addressable on /api/sessions/{id}; Hermes stores it under a generated
-      // session id (e.g. `20261104_190859_119a1e2b`, source=pistisai). Resolve
-      // it each poll so resets/new sessions are followed.
-      String targetId = runtimeId;
-      if (sessionId == Conversation.pistisaiChannelId) {
-        targetId = await _resolvePistisaiSessionId() ?? runtimeId;
+      // session id (e.g. `20261104_190859_119a1e2b`, source=pistisai). That
+      // id is kept as an adapter mapping and reused across polls.
+      final isChannel = sessionId == Conversation.pistisaiChannelId;
+      String targetId;
+      if (isChannel) {
+        // The chat ID is an app-owned channel, not a runtime session. Before
+        // the first turn there is nothing to read: skip the short-ID poll
+        // entirely instead of generating a guaranteed 404 (#1065).
+        final mapped = await _mappedPistisaiSession(
+          sessionId,
+          refresh: refreshMapping,
+        );
+        if (mapped == null) return const [];
+        targetId = mapped;
+      } else {
+        targetId = runtimeId;
       }
       http.Response response = await getMessages(targetId);
-      if (response.statusCode == 404 && targetId != sessionId) {
+      if (response.statusCode == 404 && isChannel) {
+        // The mapped session is gone (reset or removed on the runtime):
+        // resolve once more. Never fall back to the short channel id.
+        clearRuntimeSession(sessionId);
+        final fresh = await _mappedPistisaiSession(sessionId, refresh: true);
+        if (fresh != null && fresh != targetId) {
+          targetId = fresh;
+          response = await getMessages(targetId);
+        } else if (fresh != null) {
+          clearRuntimeSession(sessionId);
+        }
+      } else if (response.statusCode == 404 && targetId != sessionId) {
         response = await getMessages(sessionId);
       }
       if (response.statusCode == 404) {
@@ -519,7 +676,9 @@ class HermesStreamingService extends StreamingService {
       if (response.statusCode != 200) return null;
 
       final decoded = jsonDecode(response.body);
-      if (decoded is Map && decoded['session_id'] is String) {
+      // The channel's mapping comes from resolution only, so a body that
+      // echoes the short channel id can never become the mapping.
+      if (!isChannel && decoded is Map && decoded['session_id'] is String) {
         _bindRuntimeSession(sessionId, decoded['session_id'] as String);
       }
       return messagesFromHermesSessionBody(response.body);
@@ -537,6 +696,21 @@ class HermesStreamingService extends StreamingService {
     _lastPollLog[chatId] = key;
     debugPrint('[Hermes] transcript poll chat=$chatId -> session=$targetId '
         'HTTP $status');
+  }
+
+  /// The API-server session already bound to [chatId].
+  ///
+  /// This does not list `source=pistisai` sessions. That listing is only for
+  /// the one-time legacy import. No mapping means there is nothing to read.
+  Future<String?> _mappedPistisaiSession(
+    String chatId, {
+    bool refresh = false,
+  }) async {
+    if (refresh) {
+      clearRuntimeSession(chatId);
+      return null;
+    }
+    return _runtimeSessionsByConversation[chatId];
   }
 
   /// Resolve the Hermes session id currently backing the pistisai DM
@@ -649,8 +823,9 @@ class HermesStreamingService extends StreamingService {
       'Content-Type': 'application/json',
       'Accept': 'text/event-stream',
     };
-    if (_apiKey != null && _apiKey.isNotEmpty) {
-      headers['Authorization'] = 'Bearer $_apiKey';
+    final apiKey = _apiKey;
+    if (apiKey != null && apiKey.isNotEmpty) {
+      headers['Authorization'] = 'Bearer $apiKey';
     }
     return headers;
   }

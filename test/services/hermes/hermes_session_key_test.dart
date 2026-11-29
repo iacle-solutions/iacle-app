@@ -8,9 +8,9 @@ import 'package:pistisai/services/hermes/hermes_streaming_service.dart';
 
 void main() {
   const sessionKey = 'agent:main:pistisai:dm:pistisai';
-  // When the session resolver finds no pistisai session (empty list), the
-  // poll falls back to the short UI id — never a POST-generated /api/sessions.
-  const encodedPoll = 'http://127.0.0.1:8642/api/sessions/pistisai/messages';
+  // A resolved pistisai session is polled at its generated runtime id.
+  const resolvedPoll =
+      'http://127.0.0.1:8642/api/sessions/generated-session/messages';
 
   group('session key mapping', () {
     test('UI id pistisai maps to the gateway DM key', () {
@@ -37,7 +37,9 @@ void main() {
 
     test('poll URL encodes the session key', () {
       final uri = hermesSessionMessagesUri('http://127.0.0.1:8642', sessionKey);
-      expect(uri.toString(), 'http://127.0.0.1:8642/api/sessions/'
+      expect(
+          uri.toString(),
+          'http://127.0.0.1:8642/api/sessions/'
           'agent%3Amain%3Apistisai%3Adm%3Apistisai/messages?order=oldest&limit=500');
       expect(uri.path, isNot(contains('/pistisai/messages')));
     });
@@ -126,14 +128,12 @@ void main() {
   });
 
   group('HermesStreamingService transcript poll', () {
-    test('polls the encoded gateway key and does not POST a session', () async {
+    test('polls the resolved runtime session and never POSTs a session',
+        () async {
       final requests = <http.Request>[];
       final service = HermesStreamingService(
         client: MockClient((request) async {
           requests.add(request);
-          if (request.url.path == '/api/sessions') {
-            return http.Response('{"data":[]}', 200);
-          }
           return http.Response(
             jsonEncode(<String, Object>{
               'object': 'list',
@@ -150,6 +150,7 @@ void main() {
           );
         }),
       );
+      service.restoreRuntimeSession('pistisai', 'generated-session');
 
       final poll = await service.fetchSessionMessages('pistisai');
 
@@ -165,18 +166,48 @@ void main() {
         requests.any((request) => request.method == 'GET'),
         isTrue,
       );
-      // The session list (empty) then the transcript poll for the DM key.
+      // The session list, then the transcript poll for the resolved session.
       final pollRequest = requests.lastWhere((request) =>
           request.method == 'GET' &&
           request.url.path.startsWith('/api/sessions/'));
-      expect(pollRequest.url.toString(), '$encodedPoll?order=oldest&limit=500');
+      expect(
+          pollRequest.url.toString(), '$resolvedPoll?order=oldest&limit=500');
       expect(poll, isNotNull);
       expect(poll!.single.content, 'yo back');
+      // The resolved id is kept as the adapter mapping (#1065).
+      expect(service.runtimeSessionIdFor('pistisai'), 'generated-session');
+      service.dispose();
+    });
+
+    test('no runtime session yet skips the 404 transcript poll', () async {
+      final requests = <http.Request>[];
+      final service = HermesStreamingService(
+        client: MockClient((request) async {
+          requests.add(request);
+          if (request.url.path == '/api/sessions') {
+            return http.Response('{"data":[]}', 200);
+          }
+          return http.Response('{"error":"missing"}', 404);
+        }),
+      );
+
+      final poll = await service.fetchSessionMessages('pistisai');
+
+      expect(poll, isEmpty);
+      expect(
+        requests.where(
+          (request) => request.url.path.startsWith('/api/sessions/'),
+        ),
+        isEmpty,
+        reason: 'a short channel id is not a runtime session (#1065)',
+      );
+      expect(requests.any((request) => request.method == 'POST'), isFalse);
       expect(service.runtimeSessionIdFor('pistisai'), isNull);
       service.dispose();
     });
 
-    test('resolves the pistisai chat session, not a newer session of another chat',
+    test(
+        'resolves the pistisai chat session, not a newer session of another chat',
         () async {
       final requests = <http.Request>[];
       final service = HermesStreamingService(
@@ -209,7 +240,7 @@ void main() {
         }),
       );
 
-      await service.fetchSessionMessages('pistisai');
+      await service.fetchLegacyPistisaiTranscript();
 
       final list =
           requests.firstWhere((request) => request.url.path == '/api/sessions');
@@ -244,7 +275,7 @@ void main() {
         }),
       );
 
-      await service.fetchSessionMessages('pistisai');
+      await service.fetchLegacyPistisaiTranscript();
 
       final poll = requests.lastWhere(
           (request) => request.url.path.startsWith('/api/sessions/'));
@@ -252,7 +283,8 @@ void main() {
       service.dispose();
     });
 
-    test('an unbound short id polls that id directly (never creates a session)', () async {
+    test('an unbound short id polls that id directly (never creates a session)',
+        () async {
       final requests = <http.Request>[];
       final service = HermesStreamingService(
         client: MockClient((request) async {
@@ -267,7 +299,8 @@ void main() {
       final poll = await service.fetchSessionMessages('main-channel');
 
       expect(
-        requests.lastWhere((request) =>
+        requests
+            .lastWhere((request) =>
                 request.method == 'GET' &&
                 request.url.path.startsWith('/api/sessions/'))
             .url
@@ -309,22 +342,21 @@ void main() {
       );
       expect(
         requests.any((request) => request.url.path == '/api/sessions'),
-        isTrue,
+        isFalse,
       );
       expect(poll, isEmpty); // 404 = no session yet, not a failure
       expect(service.runtimeSessionIdFor('pistisai'), isNull);
       service.dispose();
     });
 
-    test('non-200 (server error) surfaces as an unreadable transcript', () async {
+    test('non-200 (server error) surfaces as an unreadable transcript',
+        () async {
       final service = HermesStreamingService(
         client: MockClient((request) async {
-          if (request.url.path == '/api/sessions') {
-            return http.Response('{"data":[]}', 200);
-          }
           return http.Response('{"error":"boom"}', 500);
         }),
       );
+      service.restoreRuntimeSession('pistisai', 'generated-session');
 
       final poll = await service.fetchSessionMessages('pistisai');
 
@@ -332,38 +364,60 @@ void main() {
       service.dispose();
     });
 
-    test('platform POST keeps the chat id and adopts a gateway key', () async {
-      http.Request? posted;
+    test('a turn creates an API-server session and never posts /api/pistisai/messages',
+        () async {
+      http.Request? created;
+      http.Request? chatted;
       final service = HermesStreamingService(
         client: MockClient((request) async {
-          if (request.method == 'POST') {
-            posted = request;
+          if (request.method == 'POST' && request.url.path == '/api/sessions') {
+            created = request;
             return http.Response(
-              jsonEncode(<String, Object>{'session_key': sessionKey}),
-              202,
+              jsonEncode(<String, Object>{
+                'session': <String, Object>{'id': 'api_owned'},
+              }),
+              201,
+            );
+          }
+          if (request.method == 'POST' &&
+              request.url.path == '/api/sessions/api_owned/chat/stream') {
+            chatted = request;
+            return http.Response(
+              'event: assistant.delta\n'
+              'data: {"message_id":"m1","delta":"yo"}\n'
+              '\n'
+              'event: assistant.completed\n'
+              'data: {"message_id":"m1","content":"yo"}\n'
+              '\n',
+              200,
+              headers: {'content-type': 'text/event-stream'},
             );
           }
           return http.Response('{"data":[]}', 200);
         }),
       );
 
-      await service
+      final messages = await service
           .streamResponse(
             prompt: 'yo',
             model: 'hermes-agent',
             conversationId: 'pistisai',
           )
           .toList();
-      expect(posted!.url.path, '/api/pistisai/messages');
-      final body = jsonDecode(posted!.body) as Map<String, dynamic>;
-      expect(body['conversation_id'], 'pistisai');
-      expect(body['message'], 'yo');
-      expect(body['conversation_id'], isNot(sessionKey));
-      expect(body.containsKey('session_key'), isFalse);
+      expect(created, isNotNull);
+      final createdBody = jsonDecode(created!.body) as Map<String, dynamic>;
+      expect(createdBody['source'], 'api_server');
+      expect(createdBody.containsKey('id'), isFalse);
+      expect(chatted, isNotNull);
+      final chatBody = jsonDecode(chatted!.body) as Map<String, dynamic>;
+      expect(chatBody['message'], 'yo');
+      expect(messages.any((message) => message.chunk == 'yo'), isTrue);
+      expect(messages.last.isComplete, isTrue);
       service.dispose();
     });
 
-    test('sending yo posts the chat id, never to /api/sessions', () async {
+    test('a failed session open does not post to /api/pistisai/messages',
+        () async {
       final requests = <http.Request>[];
       final service = HermesStreamingService(
         client: MockClient((request) async {
@@ -374,13 +428,7 @@ void main() {
           if (request.url.path == '/v1/models') {
             return http.Response('{"data":[]}', 200);
           }
-          if (request.url.path == '/api/pistisai/messages') {
-            return http.Response(
-              jsonEncode(<String, Object>{'session_key': sessionKey}),
-              202,
-            );
-          }
-          return http.Response('{"error":"run failed"}', 500);
+          return http.Response('{"error":"no"}', 500);
         }),
       );
 
@@ -392,15 +440,13 @@ void main() {
           )
           .toList();
 
-      final platform = requests.singleWhere(
-        (request) => request.url.path == '/api/pistisai/messages',
+      expect(
+        requests.any((request) => request.url.path == '/api/pistisai/messages'),
+        isFalse,
       );
-      final platformBody = jsonDecode(platform.body) as Map<String, dynamic>;
-      expect(platformBody['conversation_id'], 'pistisai');
-      expect(platformBody['message'], 'yo');
-      expect(requests.any((request) => request.method == 'POST' &&
-          request.url.path == '/api/sessions'), isFalse);
-      expect(messages, isNotEmpty);
+      expect(messages.last.hasError, isTrue);
+      expect(messages.last.error, contains('could not open a Hermes session'));
+      service.dispose();
     });
   });
 }

@@ -74,7 +74,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get desktopGuiAutomationSubtitle =>
-      'Configurer l\'automatisation du bureau';
+      'Plugin de l\'environnement. Désactivé s\'il ne le fournit pas.';
 
   @override
   String get llmProviderSettingsTitle => 'Fournisseurs de modèles';
@@ -270,6 +270,31 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get connectionStatusSubtitle => 'Voir l\'état actuel de la connexion';
+
+  @override
+  String get connectionRemoteHubTitle => 'Accès distant au concentrateur';
+
+  @override
+  String get connectionRemoteHubSubtitle =>
+      'Désactivé par défaut. Une fois activé, le concentrateur écoute au-delà de cet ordinateur et chaque point privé exige un jeton. Prend effet après un redémarrage.';
+
+  @override
+  String get connectionRemoteHubRestart =>
+      'Redémarrez l\'application pour appliquer cette modification.';
+
+  @override
+  String get connectionRemoteHubTokenLabel =>
+      'Jeton du concentrateur (à saisir sur votre téléphone)';
+
+  @override
+  String get connectionRemoteHubTokenPending =>
+      'Un jeton sera créé au redémarrage de l\'application.';
+
+  @override
+  String get connectionRemoteHubCopy => 'Copier le jeton';
+
+  @override
+  String get connectionRemoteHubCopied => 'Jeton du concentrateur copié.';
 
   @override
   String get connectionRerunWizard => 'Relancer l\'assistant de configuration';
@@ -892,6 +917,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get agentDetailInformation => 'Informations';
 
   @override
+  String get agentControlNotAvailable =>
+      'Le contrôle des agents n\'est pas encore disponible pour cet environnement d\'exécution';
+
+  @override
   String get agentDetailId => 'Identifiant';
 
   @override
@@ -1186,8 +1215,15 @@ class AppLocalizationsFr extends AppLocalizations {
   String get mobileHubConnect => 'Se connecter au concentrateur de bureau';
 
   @override
+  String get mobileHubTokenLabel => 'Jeton du concentrateur';
+
+  @override
+  String get mobileHubTokenHelper =>
+      'Copiez-le dans Réglages → Connexions → Accès distant au concentrateur sur l\'ordinateur. Nécessaire pour la conversation via un concentrateur distant.';
+
+  @override
   String get mobileHubRemoteAccessNote =>
-      'Par défaut, l\'application de bureau n\'accepte que les connexions provenant du même ordinateur. Un réglage permettant à ce téléphone de se connecter n\'est pas encore disponible : cette connexion échoue donc avec les versions de bureau standard.';
+      'Par défaut, le concentrateur de bureau n\'accepte que cet ordinateur. Sur le PC, ouvrez Réglages → Connexions et activez l\'accès distant au concentrateur, redémarrez l\'application de bureau, puis saisissez son jeton ici.';
 
   @override
   String get welcomeSubtitle =>
@@ -2214,9 +2250,6 @@ class AppLocalizationsFr extends AppLocalizations {
       'Les fournisseurs d\'appoint ne peuvent ni terminer la configuration ni recevoir le contrôle de l\'ordinateur, sauf s\'ils passent par un environnement d\'agent.';
 
   @override
-  String get configRequestPolicy => 'Règles des requêtes';
-
-  @override
   String get configWindow => 'Fenêtre';
 
   @override
@@ -2230,10 +2263,6 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get configNotAvailableYetNote =>
       'Pas encore disponible : langue, notifications, proxy, délais des requêtes, sécurité, historique et options de développement. L\'application n\'offre pas ces réglages tant qu\'elle ne peut pas les appliquer.';
-
-  @override
-  String get configAutoRestart =>
-      'Redémarrer automatiquement l\'environnement en cas d\'échec';
 
   @override
   String get configAppearance => 'Apparence';
@@ -2354,11 +2383,11 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get configLocalAgentDataSubtitle =>
-      'Exporter ou supprimer définitivement les données de l\'agent sur cet appareil (conversations, mémoires, journaux). L\'effacement local prend quelques secondes ; la suppression du compte cloud est séparée.';
+      'Exporter ou supprimer définitivement les données de l\'agent sur cet appareil (conversations, mémoires, journaux). L\'exportation est un fichier JSON simple, non chiffré : gardez-le privé, ou utilisez la sauvegarde chiffrée de l\'agent ci-dessus. L\'effacement local prend quelques secondes ; la suppression du compte cloud est séparée.';
 
   @override
   String get configExportLocalAgentData =>
-      'Exporter toutes les données locales';
+      'Exporter toutes les données locales (JSON non chiffré)';
 
   @override
   String get configDeleteLocalAgentData =>
@@ -2398,6 +2427,160 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get configLocalAgentDataDeleteIncomplete =>
       'La suppression s\'est terminée mais la vérification a trouvé des lignes restantes. Consultez les diagnostics de stockage.';
+
+  @override
+  String get configAgentBackup => 'Sauvegarde de l\'agent';
+
+  @override
+  String get configAgentBackupSubtitle =>
+      'Enregistre l\'état propre de l\'agent dans un fichier chiffré pour le récupérer après une réinstallation ou un changement d\'ordinateur : conversations, mémoires, personnalité et identité, journal des actions, et réglages de reconnexion à Hermes (adresse seulement). Le fichier est chiffré avec une phrase secrète que vous choisissez ; si vous la perdez, la sauvegarde ne peut pas être restaurée. Il n\'inclut jamais de clés d\'API, de jetons ni de mots de passe, ni les données d\'affaires ou les documents.';
+
+  @override
+  String get configAgentBackupPassphraseTitle =>
+      'Protéger cette sauvegarde par une phrase secrète';
+
+  @override
+  String get configAgentBackupPassphraseIntro =>
+      'Le fichier de sauvegarde est chiffré avec une clé dérivée de votre phrase secrète. La phrase secrète n\'est enregistrée nulle part et n\'est pas écrite dans le fichier.';
+
+  @override
+  String get configAgentBackupPassphraseWarning =>
+      'Si vous perdez cette phrase secrète, cette sauvegarde ne pourra pas être restaurée. Elle ne peut être ni récupérée ni réinitialisée, ni par vous ni par personne d\'autre.';
+
+  @override
+  String get configAgentBackupPassphraseLabel => 'Phrase secrète';
+
+  @override
+  String get configAgentBackupPassphraseConfirmLabel =>
+      'Confirmer la phrase secrète';
+
+  @override
+  String configAgentBackupPassphraseTooShort(int min) {
+    return 'Utilisez au moins $min caractères.';
+  }
+
+  @override
+  String get configAgentBackupPassphraseMismatch =>
+      'Les deux phrases secrètes ne correspondent pas.';
+
+  @override
+  String get configAgentBackupPassphraseShow => 'Afficher la phrase secrète';
+
+  @override
+  String get configAgentBackupPassphraseHide => 'Masquer la phrase secrète';
+
+  @override
+  String get configAgentBackupCreateAction => 'Créer la sauvegarde chiffrée';
+
+  @override
+  String get configAgentBackupRestorePassphraseTitle =>
+      'Saisissez la phrase secrète de la sauvegarde';
+
+  @override
+  String get configAgentBackupRestorePassphraseHelp =>
+      'Saisissez la phrase secrète choisie lors de la création de cette sauvegarde. Si elle est perdue, la sauvegarde ne peut pas être restaurée.';
+
+  @override
+  String get configAgentBackupUnlockAction => 'Déverrouiller';
+
+  @override
+  String get configAgentBackupWrongPassphrase =>
+      'Phrase secrète incorrecte, ou fichier de sauvegarde modifié ou endommagé. Rien n\'a été restauré.';
+
+  @override
+  String get configAgentBackupWorking =>
+      'En cours... cela prend quelques secondes.';
+
+  @override
+  String get configAgentBackupLegacyTitle =>
+      'Cette sauvegarde n\'est pas chiffrée';
+
+  @override
+  String get configAgentBackupLegacyWarning =>
+      'Ce fichier a été créé par une version plus ancienne de l\'application et n\'est pas chiffré : quiconque en obtient une copie peut lire vos conversations et vos mémoires. Vous pouvez quand même le restaurer pour ne pas perdre vos données. Ensuite, créez une nouvelle sauvegarde chiffrée et supprimez ce fichier. Les nouvelles sauvegardes sont toujours chiffrées.';
+
+  @override
+  String get configAgentBackupLegacyAction => 'Restaurer quand même';
+
+  @override
+  String get configAgentBackupNow => 'Sauvegarder l\'agent';
+
+  @override
+  String get configAgentBackupRestore => 'Restaurer l\'agent depuis un fichier';
+
+  @override
+  String get configAgentBackupNever =>
+      'Aucune sauvegarde de l\'agent pour l\'instant.';
+
+  @override
+  String configAgentBackupLastOk(String time) {
+    return 'Dernière sauvegarde réussie de l\'agent : $time';
+  }
+
+  @override
+  String configAgentBackupLastFailed(String error) {
+    return 'Dernière tentative échouée : $error';
+  }
+
+  @override
+  String configAgentBackupSaved(String filename) {
+    return 'Sauvegarde chiffrée de l\'agent enregistrée dans $filename';
+  }
+
+  @override
+  String configAgentBackupFailed(String error) {
+    return 'Échec de la sauvegarde de l\'agent : $error';
+  }
+
+  @override
+  String get configAgentBackupRestoreTitle =>
+      'Restaurer l\'agent depuis une sauvegarde ?';
+
+  @override
+  String configAgentBackupRestoreConfirm(String date, int rows) {
+    return 'Cette sauvegarde a été faite le $date et contient $rows enregistrements. La restauration remplace les conversations, mémoires, la personnalité et les réglages de l\'agent de cet appareil par ceux de la sauvegarde. Les secrets ne font pas partie d\'une sauvegarde et ne sont pas modifiés. Cette action est irréversible.';
+  }
+
+  @override
+  String get configAgentBackupNoAuditHistory =>
+      'Cette sauvegarde a été faite avant que le journal des actions soit inclus : elle ne contient aucun historique d\'actions. Le journal des actions de cet appareil reste tel quel.';
+
+  @override
+  String get configAgentBackupRestoreAction => 'Restaurer';
+
+  @override
+  String get configAgentBackupRestored =>
+      'Agent restauré et rechargé. Vos conversations, la personnalité, le thème et la connexion à l\'agent affichent maintenant la sauvegarde.';
+
+  @override
+  String get configAgentBackupRestoredRestart =>
+      'Agent restauré. Redémarrez l\'application pour l\'appliquer partout.';
+
+  @override
+  String configAgentBackupRestoredPartial(String parts) {
+    return 'Agent restauré, mais ces éléments n\'ont pas pu être rechargés et affichent encore l\'état précédent : $parts. Redémarrez l\'application pour les appliquer.';
+  }
+
+  @override
+  String get configAgentBackupChatNotSaved =>
+      'Tant que vous n\'avez pas redémarré, les nouveaux messages du chat ne sont pas enregistrés.';
+
+  @override
+  String get configAgentBackupPartChat => 'conversations';
+
+  @override
+  String get configAgentBackupPartPersonality => 'personnalité';
+
+  @override
+  String get configAgentBackupPartTheme => 'thème';
+
+  @override
+  String get configAgentBackupPartRuntime => 'connexion à l\'agent';
+
+  @override
+  String configAgentBackupRestoreFailed(String error) {
+    return 'Échec de la restauration de l\'agent : $error';
+  }
 
   @override
   String get configUpdateMajor =>
@@ -2982,26 +3165,32 @@ class AppLocalizationsFr extends AppLocalizations {
   String get guiTitle => 'Automatisation de l\'interface';
 
   @override
-  String get guiScreenshot => 'Capture d\'écran';
-
-  @override
-  String get guiAnalyze => 'Analyser';
-
-  @override
   String get guiActionsUnavailable =>
-      'L\'exécution d\'actions depuis cet écran n\'est pas encore disponible.';
-
-  @override
-  String get guiResult => 'Résultat';
+      'Le contrôle de l\'interface est désactivé pour cet environnement. C\'est le plugin de l\'environnement qui le fait, et celui-ci n\'en a pas.';
 
   @override
   String get guiLocalRuntime =>
-      'L\'automatisation de l\'interface utilise l\'environnement d\'agent local.';
+      'Les outils computer-use de Hermes font le contrôle de l\'interface. Cette application ne capture pas l\'écran et ne l\'envoie nulle part.';
 
   @override
-  String guiScreenshotSaved(String path) {
-    return 'Capture enregistrée : $path';
-  }
+  String get guiHarnessConsent =>
+      'Autoriser le plugin de l\'environnement à utiliser ses outils d\'interface';
+
+  @override
+  String get guiHarnessAllowed =>
+      'Autorisé. Le plugin de l\'environnement fait le travail. Cette application ne capture pas l\'écran.';
+
+  @override
+  String get guiAuditUnavailable =>
+      'Le contrôle de l\'interface reste désactivé, car le journal d\'audit n\'a pas pu être écrit.';
+
+  @override
+  String get guiStateUnavailable =>
+      'Le contrôle de l\'écran reste désactivé. Cette application ne peut pas joindre le dossier Hermes où le plugin lit ce réglage.';
+
+  @override
+  String get guiStateWriteFailed =>
+      'Le réglage n\'a pas pu être enregistré, le contrôle de l\'écran reste donc tel quel.';
 
   @override
   String get adminUsersTitle => 'Gestion des utilisateurs';
@@ -3649,6 +3838,34 @@ class AppLocalizationsFr extends AppLocalizations {
   String get approvalCategoryCustom => 'Action critique';
 
   @override
+  String get approvalCategoryShell => 'Exécuter une commande';
+
+  @override
+  String get approvalCategoryFileWrite =>
+      'Écrire un fichier hors de l\'espace de travail';
+
+  @override
+  String get approvalCategoryEmailSend => 'Envoyer un courriel ou un message';
+
+  @override
+  String get approvalCategoryPayment => 'Effectuer un paiement';
+
+  @override
+  String get approvalCategoryDeletion => 'Supprimer quelque chose';
+
+  @override
+  String approvalToolLine(String tool) {
+    return 'Outil : $tool';
+  }
+
+  @override
+  String get approvalPausedNotice =>
+      'L\'agent est en pause jusqu\'à votre décision. Approuver ne permet que cette action.';
+
+  @override
+  String get approvalApproveOnce => 'Approuver une fois';
+
+  @override
   String get approvalPendingBanner => 'Approbation en attente';
 
   @override
@@ -3675,6 +3892,15 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get chatHistoryNotSaved =>
       'L\'historique du chat n\'est pas enregistré sur cet appareil. Vérifiez que le trousseau du système est disponible, puis redémarrez l\'application.';
+
+  @override
+  String get chatStopReply => 'Arrêter';
+
+  @override
+  String get chatStopShowingReply => 'Arrêter l\'affichage de la réponse';
+
+  @override
+  String get chatReplyStopped => 'Arrêtée';
 
   @override
   String get sessionsTabAgents => 'Sessions d\'agent';
@@ -3744,4 +3970,1098 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get adminEmailSaveNotAvailableButton =>
       'Enregistrer (pas encore disponible)';
+
+  @override
+  String get cloudServicesTitle => 'Services infonuagiques';
+
+  @override
+  String cloudServicesSubtitleDefault(String product) {
+    return 'Désactivé par défaut. Tant que c\'est désactivé, rien n\'est envoyé au service infonuagique $product.';
+  }
+
+  @override
+  String cloudServicesSubtitleOnRegistered(String product) {
+    return 'Activé. Cet appareil est inscrit auprès du service infonuagique $product. La synchronisation du cerveau et l\'historique des conversations l\'utilisent dès leur prochaine synchronisation.';
+  }
+
+  @override
+  String cloudServicesSubtitleOnPending(String product) {
+    return 'Activé. La synchronisation du cerveau et l\'historique des conversations utilisent le service infonuagique $product dès leur prochaine synchronisation. L\'inscription de l\'appareil n\'est pas terminée; l\'application réessaie au prochain démarrage.';
+  }
+
+  @override
+  String cloudServicesSubtitleOff(String product) {
+    return 'Désactivé. Plus rien n\'est envoyé au service infonuagique $product. Les données déjà envoyées restent sur le serveur : désactiver ce réglage ne les supprime pas.';
+  }
+
+  @override
+  String get cloudServicesSaveFailed =>
+      'Impossible d\'enregistrer ce réglage. Rien n\'a été modifié.';
+
+  @override
+  String get cloudServicesDialogTitle => 'Activer les services infonuagiques?';
+
+  @override
+  String cloudServicesDialogIntro(String product) {
+    return 'Tant que c\'est activé, l\'application envoie ce qui suit au service infonuagique $product :';
+  }
+
+  @override
+  String get cloudServicesDialogDeviceRegistration =>
+      'Inscription de l\'appareil et signal de présence toutes les 2 minutes : identifiant, nom, plateforme et version de l\'application de cet appareil.';
+
+  @override
+  String get cloudServicesDialogBrainSync =>
+      'Synchronisation du cerveau toutes les 5 minutes : les événements d\'activité des agents et les modifications d\'enregistrements en attente stockés sur cet appareil sont envoyés, et les événements récents sont téléchargés.';
+
+  @override
+  String get cloudServicesDialogChatHistory =>
+      'Historique des conversations, lorsque vous êtes connecté : vos conversations et leurs messages sont envoyés, et les conversations enregistrées sur le serveur sont téléchargées.';
+
+  @override
+  String get cloudServicesDialogWebNote =>
+      'Dans l\'application Web, l\'historique des conversations n\'est envoyé que lorsque ce réglage est activé. S\'il est désactivé, la session en cours reste en mémoire et n\'est pas enregistrée dans le navigateur ni sur le serveur.';
+
+  @override
+  String get wizardCloudServicesQuietNote =>
+      'Les Services infonuagiques sont désactivés. Vous pourrez les activer plus tard dans les réglages.';
+
+  @override
+  String get cloudServicesDialogOutro =>
+      'Vous pouvez désactiver ce réglage en tout temps. Le désactiver arrête les nouveaux envois; cela ne supprime pas les données déjà envoyées.';
+
+  @override
+  String get cloudServicesDialogCancel => 'Annuler';
+
+  @override
+  String get cloudServicesDialogConfirm => 'Activer';
+
+  @override
+  String get localModelCheckChecking =>
+      'Vérification de la capacité de cet ordinateur à héberger un modèle local...';
+
+  @override
+  String get appRuntimeCheckSupportedTitle =>
+      'L\'application peut fonctionner sur cet ordinateur';
+
+  @override
+  String get appRuntimeCheckSupportedBody =>
+      'Aucun minimum matériel n\'est encore défini pour l\'application elle-même : un ordinateur de bureau ou portable ordinaire est donc indiqué comme pris en charge, sauf si la détection échoue. Ceci est distinct de la vérification du modèle local ci-dessous.';
+
+  @override
+  String get appRuntimeCheckUnknownTitle =>
+      'Impossible de vérifier si l\'application peut fonctionner ici';
+
+  @override
+  String get appRuntimeCheckUnknownBody =>
+      'La détection du matériel n\'a pas donné de résultat. Cela ne veut pas dire que l\'application ne peut pas fonctionner sur cet ordinateur : aucun minimum matériel n\'est encore défini pour l\'application elle-même.';
+
+  @override
+  String get localModelCheckSectionLabel =>
+      'Modèle local (distinct du fonctionnement de l\'application)';
+
+  @override
+  String get localModelGpuNote =>
+      'La mémoire GPU est détectée pour les cartes graphiques NVIDIA et AMD. Les GPU Apple Silicon partagent la mémoire système : seule la mémoire totale compte pour eux. Les GPU Intel et autres ne sont pas détectés.';
+
+  @override
+  String get localModelCheckSufficientTitle =>
+      'Cet ordinateur peut héberger un modèle local';
+
+  @override
+  String get localModelCheckSufficientBody =>
+      'Votre runtime d\'agent et son modèle local peuvent fonctionner ici.';
+
+  @override
+  String get localModelCheckInsufficientTitle =>
+      'Cet ordinateur n\'a peut-être pas le matériel nécessaire pour un modèle local';
+
+  @override
+  String get localModelCheckInsufficientBody =>
+      'Vous pouvez quand même utiliser l\'application ici : le modèle peut fonctionner sur une machine locale que nous fournissons, ou sur un autre ordinateur de votre choix.';
+
+  @override
+  String get localModelCheckUnknownTitle =>
+      'Vérification du matériel non disponible';
+
+  @override
+  String localModelCheckUnknownBody(int recommendedGb) {
+    return 'Un modèle local demande environ $recommendedGb Go de mémoire. Si cet ordinateur en a moins, le modèle peut fonctionner sur une machine locale que nous fournissons.';
+  }
+
+  @override
+  String get localModelReasonUnsupportedPlatform =>
+      'La détection du matériel n\'est pas disponible sur cette plateforme.';
+
+  @override
+  String get localModelReasonProbeFailed =>
+      'La vérification du matériel n\'a pas donné de résultat.';
+
+  @override
+  String localModelReasonUnsupportedArchitecture(String architecture) {
+    return 'L\'architecture de processeur $architecture n\'est pas prise en charge pour les modèles locaux.';
+  }
+
+  @override
+  String localModelReasonBelowMinimum(
+      String memoryGb, int minimumGb, int recommendedGb) {
+    return 'Mémoire détectée : $memoryGb Go. Un modèle local demande au moins $minimumGb Go, et $recommendedGb Go sont recommandés.';
+  }
+
+  @override
+  String localModelReasonMiddleZone(String memoryGb, int recommendedGb) {
+    return 'Mémoire détectée : $memoryGb Go. Sous $recommendedGb Go, un modèle local ne tient que si un fournisseur de modèles local comme Ollama ou LM Studio fonctionne déjà sur cet ordinateur.';
+  }
+
+  @override
+  String localModelReasonMiddleZoneProvider(String memoryGb, String providers) {
+    return 'Mémoire détectée : $memoryGb Go, et un fournisseur de modèles local en marche : $providers.';
+  }
+
+  @override
+  String localModelReasonMiddleZoneGpu(String memoryGb, String gpuMemoryGb) {
+    return 'Mémoire détectée : $memoryGb Go, et un GPU avec $gpuMemoryGb Go de mémoire vidéo.';
+  }
+
+  @override
+  String localModelReasonMeetsRecommended(
+      String memoryGb, String architecture) {
+    return 'Mémoire détectée : $memoryGb Go ($architecture).';
+  }
+
+  @override
+  String localModelReasonProviderReachable(String providers) {
+    return 'La mémoire n\'a pas pu être lue, mais un fournisseur de modèles local fonctionne déjà sur cet ordinateur : $providers.';
+  }
+
+  @override
+  String get localModelArchitectureUnknown => 'architecture non détectée';
+
+  @override
+  String downloadLocalModelRequirement(int recommendedGb) {
+    return 'Pour exécuter un modèle local sur le même ordinateur, il faut environ $recommendedGb Go de mémoire. Avec moins, l\'application peut utiliser une machine locale que nous fournissons pour exécuter le modèle.';
+  }
+
+  @override
+  String get connectorsTitle => 'Connecteurs';
+
+  @override
+  String get connectorsNav => 'Connecteurs';
+
+  @override
+  String get connectorsSearchHint => 'Rechercher des connecteurs';
+
+  @override
+  String connectorsFilterAll(int count) {
+    return 'Tous ($count)';
+  }
+
+  @override
+  String connectorsFilterConnected(int count) {
+    return 'Connectés ($count)';
+  }
+
+  @override
+  String connectorsFilterAvailable(int count) {
+    return 'Disponibles ($count)';
+  }
+
+  @override
+  String get connectorsCategoryAll => 'Toutes les catégories';
+
+  @override
+  String get connectorsCategoryProductivity => 'Productivité';
+
+  @override
+  String get connectorsCategoryEmail => 'Courriel';
+
+  @override
+  String get connectorsSectionConnected => 'Connectés';
+
+  @override
+  String get connectorsSectionAvailable => 'Disponibles';
+
+  @override
+  String get connectorsEmptyConnected => 'Aucun compte connecté';
+
+  @override
+  String get connectorsEmptyAvailable => 'Aucun connecteur ne correspond';
+
+  @override
+  String get connectorsConnectedBadge => 'Connecté';
+
+  @override
+  String get connectorsAddTooltip => 'Voir le connecteur';
+
+  @override
+  String get connectorsScopedTools => 'Outils autorisés';
+
+  @override
+  String get connectorsNoTools => 'Aucun outil n\'est accordé';
+
+  @override
+  String get connectorsToolsNotGranted =>
+      'Ces outils ne sont pas accordés tant qu\'un compte n\'est pas connecté.';
+
+  @override
+  String get connectorsAlias => 'Alias du compte';
+
+  @override
+  String get connectorsLastSync => 'Dernière synchronisation réussie';
+
+  @override
+  String get connectorsLastSyncNever => 'Aucune synchronisation réussie';
+
+  @override
+  String get connectorsAliasEmpty => 'Aucun alias';
+
+  @override
+  String get connectorsHealth => 'Santé';
+
+  @override
+  String get connectorsHealthHealthy => 'Sain';
+
+  @override
+  String get connectorsHealthDegraded => 'Dégradé';
+
+  @override
+  String get connectorsHealthUnknown => 'Inconnu';
+
+  @override
+  String get connectorsRevoke => 'Révoquer';
+
+  @override
+  String get connectorsReconnect => 'Reconnecter';
+
+  @override
+  String get connectorsActionNotAvailable => 'Pas encore disponible';
+
+  @override
+  String get connectorsReadOnlyNote => 'Lecture seule. Rien n\'est envoyé.';
+
+  @override
+  String get accountDeletionTitle => 'Supprimer mon compte';
+
+  @override
+  String accountDeletionSubtitle(String product) {
+    return 'Supprimer définitivement votre compte cloud $product et ses données sur le serveur.';
+  }
+
+  @override
+  String get accountDeletionDialogTitle => 'Supprimer votre compte ?';
+
+  @override
+  String accountDeletionDialogBody(String product) {
+    return 'Cette action supprime définitivement votre compte cloud $product et les données conservées pour lui sur notre serveur : sessions, abonnements, conversations, préférences et historiques d\'utilisation. Elle est irréversible.';
+  }
+
+  @override
+  String get accountDeletionLocalDataNote =>
+      'Elle ne supprime pas les données stockées sur cet appareil. Pour les effacer, utilisez « Supprimer toutes les données locales » sous Données locales de l\'agent dans Configuration.';
+
+  @override
+  String accountDeletionTypePrompt(String phrase) {
+    return 'Pour confirmer, saisissez $phrase ci-dessous, exactement comme affiché (en anglais).';
+  }
+
+  @override
+  String get accountDeletionPhraseLabel => 'Phrase de confirmation';
+
+  @override
+  String get accountDeletionConfirmAction => 'Supprimer mon compte';
+
+  @override
+  String get accountDeletionWorking => 'Suppression de votre compte...';
+
+  @override
+  String get accountDeletionDone =>
+      'Votre compte a été supprimé et vous avez été déconnecté. Les données sur cet appareil n\'ont pas été supprimées.';
+
+  @override
+  String get accountDeletionErrorCloudOff =>
+      'Les services cloud sont désactivés : rien n\'a été envoyé et votre compte n\'a pas été supprimé. Activez les services cloud dans les réglages généraux, puis réessayez.';
+
+  @override
+  String get accountDeletionErrorRateLimited =>
+      'Trop de tentatives de suppression. Votre compte n\'a pas été supprimé. Réessayez dans une heure.';
+
+  @override
+  String get accountDeletionErrorUnauthorized =>
+      'Votre connexion n\'est plus valide : votre compte n\'a pas été supprimé. Reconnectez-vous puis réessayez.';
+
+  @override
+  String get accountDeletionErrorSubscriptionActive =>
+      'Annulez d\'abord votre forfait payant, puis supprimez votre compte. Votre compte n\'a pas été supprimé et vous êtes toujours connecté.';
+
+  @override
+  String get accountDeletionErrorNetwork =>
+      'Impossible de joindre le serveur : votre compte n\'a pas été supprimé. Vérifiez votre connexion et réessayez.';
+
+  @override
+  String accountDeletionErrorServer(String detail) {
+    return 'Le serveur n\'a pas supprimé votre compte ($detail). Vous êtes toujours connecté.';
+  }
+
+  @override
+  String get adminBackupsTitle => 'Sauvegardes';
+
+  @override
+  String get adminBackupsRefresh => 'Actualiser l\'état des sauvegardes';
+
+  @override
+  String get adminBackupRestoreReady => 'Restauration prête';
+
+  @override
+  String get adminBackupYes => 'Oui';
+
+  @override
+  String get adminBackupNo => 'Non';
+
+  @override
+  String get adminBackupLastBackup => 'Dernière sauvegarde';
+
+  @override
+  String get adminBackupNone => 'Aucune sauvegarde pour l\'instant';
+
+  @override
+  String get adminBackupAgeNow => 'À l\'instant';
+
+  @override
+  String adminBackupAgeMinutes(int count) {
+    return 'il y a $count min';
+  }
+
+  @override
+  String adminBackupAgeHours(int count) {
+    return 'il y a $count h';
+  }
+
+  @override
+  String adminBackupAgeDays(int count) {
+    return 'il y a $count j';
+  }
+
+  @override
+  String get adminBackupLastVerification => 'Dernière vérification';
+
+  @override
+  String get adminBackupVerifyPassed => 'Réussie';
+
+  @override
+  String get adminBackupVerifyNotRun => 'Pas encore vérifiée';
+
+  @override
+  String adminBackupVerifyFailed(String reason) {
+    return 'Échec : $reason';
+  }
+
+  @override
+  String get adminBackupReasonChecksumMismatch =>
+      'le fichier de sauvegarde ne correspond pas à sa somme de contrôle';
+
+  @override
+  String get adminBackupReasonFileMissing =>
+      'le fichier de sauvegarde est introuvable';
+
+  @override
+  String get adminBackupReasonEmptyFile => 'le fichier de sauvegarde est vide';
+
+  @override
+  String get adminBackupReasonError =>
+      'la vérification s\'est arrêtée à cause d\'une erreur';
+
+  @override
+  String get adminBackupReasonUnknown => 'raison inconnue';
+
+  @override
+  String get adminBackupNotReadyNoBackup =>
+      'Il n\'y a aucune sauvegarde à partir de laquelle restaurer.';
+
+  @override
+  String get adminBackupNotReadyNotVerified =>
+      'La dernière sauvegarde n\'a pas été vérifiée.';
+
+  @override
+  String get adminBackupNotReadyVerificationFailed =>
+      'La dernière sauvegarde a échoué à la vérification.';
+
+  @override
+  String get adminBackupNotReadyFileMissing =>
+      'Le fichier de la dernière sauvegarde est introuvable.';
+
+  @override
+  String get adminBackupShowDetails => 'Afficher les détails';
+
+  @override
+  String get adminBackupHideDetails => 'Masquer les détails';
+
+  @override
+  String get adminBackupRetention => 'Conservation';
+
+  @override
+  String adminBackupRetentionValue(int days, int max) {
+    return '$days jours, jusqu\'à $max sauvegardes';
+  }
+
+  @override
+  String get adminBackupAppVersion => 'Version de l\'application';
+
+  @override
+  String get adminBackupEnvironment => 'Environnement';
+
+  @override
+  String get adminBackupDatabaseReachable => 'Base de données joignable';
+
+  @override
+  String get adminBackupLastAttempt => 'Dernière tentative de sauvegarde';
+
+  @override
+  String get adminBackupAttemptNotRecorded => 'Non enregistrée';
+
+  @override
+  String adminBackupAttemptOk(String when) {
+    return 'Réussie $when';
+  }
+
+  @override
+  String adminBackupAttemptFailed(String when, String reason) {
+    return 'Échec $when : $reason';
+  }
+
+  @override
+  String get adminBackupNoRestoreTest =>
+      'La vérification contrôle seulement le fichier de sauvegarde. Aucune restauration d\'essai n\'a été faite.';
+
+  @override
+  String get adminBackupErrorUnauthorized =>
+      'Votre session a expiré. Reconnectez-vous pour voir l\'état des sauvegardes.';
+
+  @override
+  String get adminBackupErrorForbidden =>
+      'Votre compte n\'est pas autorisé à voir l\'état des sauvegardes.';
+
+  @override
+  String get adminBackupErrorCloudOff =>
+      'Les services cloud sont désactivés, l\'état des sauvegardes n\'a donc pas été demandé. Activez-les dans les Paramètres pour le voir.';
+
+  @override
+  String get adminBackupErrorNetwork =>
+      'Impossible de charger l\'état des sauvegardes. Vérifiez la connexion et réessayez.';
+
+  @override
+  String get navHome => 'Accueil';
+
+  @override
+  String get navSectionNavigation => 'Navigation';
+
+  @override
+  String get navOverview => 'Aperçu';
+
+  @override
+  String get navChannels => 'Canaux';
+
+  @override
+  String get navSessions => 'Sessions';
+
+  @override
+  String get navRuntimes => 'Environnements d\'exécution';
+
+  @override
+  String get navUsage => 'Utilisation';
+
+  @override
+  String get navSectionManagement => 'Gestion';
+
+  @override
+  String get navAgents => 'Agents';
+
+  @override
+  String get navSkills => 'Compétences';
+
+  @override
+  String get navNodes => 'Nœuds';
+
+  @override
+  String get navCronJobs => 'Tâches planifiées';
+
+  @override
+  String get navSectionAdvanced => 'Avancé';
+
+  @override
+  String get navConfig => 'Configuration';
+
+  @override
+  String get navDebug => 'Débogage';
+
+  @override
+  String get navLogs => 'Journaux';
+
+  @override
+  String get navDocs => 'Documentation';
+
+  @override
+  String get bannerNoAgentRuntime => 'Aucun environnement d\'agent';
+
+  @override
+  String get bannerRuntimeHealthy => 'Environnement fonctionnel';
+
+  @override
+  String get bannerRuntimeOffline => 'Environnement hors ligne';
+
+  @override
+  String bannerRuntimeModelCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count modèles de l\'environnement',
+      one: '1 modèle de l\'environnement',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String trayShow(String productName) {
+    return 'Afficher $productName';
+  }
+
+  @override
+  String get trayHide => 'Réduire dans la barre système';
+
+  @override
+  String trayStatusLine(String status) {
+    return 'État : $status';
+  }
+
+  @override
+  String get trayStatusConnected => 'Connecté';
+
+  @override
+  String get trayStatusPartiallyConnected => 'Partiellement connecté';
+
+  @override
+  String get trayStatusConnecting => 'Connexion en cours...';
+
+  @override
+  String get trayStatusDisconnected => 'Déconnecté';
+
+  @override
+  String get traySettings => 'Paramètres';
+
+  @override
+  String get trayQuit => 'Quitter';
+
+  @override
+  String trayTooltip(String productName, String status) {
+    return '$productName - $status';
+  }
+
+  @override
+  String get harnessErrorSessionNotOpened =>
+      'Impossible d\'ouvrir une session Hermes pour ce chat.';
+
+  @override
+  String get harnessErrorTurnNotAccepted =>
+      'Hermes n\'a pas accepté ce message.';
+
+  @override
+  String get harnessErrorApprovalUnreadable =>
+      'L\'agent a demandé une approbation sous une forme que cette application n\'a pas pu lire, donc cette action n\'a pas été exécutée.';
+
+  @override
+  String get harnessErrorUnknown =>
+      'L\'agent n\'a pas pu traiter cette demande.';
+
+  @override
+  String get configPageBookkeeping => 'Comptabilité';
+
+  @override
+  String get configPageBookkeepingSubtitle =>
+      'Reçus et CSV bancaire en brouillons à valider';
+
+  @override
+  String get bookkeepingTitle => 'Brouillons comptables';
+
+  @override
+  String get bookkeepingLocalNote =>
+      'Tout reste sur cet appareil. Rien n\'est transmis ni publié : seuls les brouillons que vous confirmez sont exportés dans un fichier CSV que vous enregistrez.';
+
+  @override
+  String get bookkeepingOcrNote =>
+      'Le texte des reçus est lu sur cet appareil à partir d\'images (PNG, JPG, etc.). La reconnaissance de texte n\'est pas offerte sur toutes les plateformes et les PDF ne peuvent pas encore être lus. Les catégories suggérées viennent de règles par mots-clés, pas d\'un modèle.';
+
+  @override
+  String get bookkeepingImportReceipts => 'Importer des reçus';
+
+  @override
+  String get bookkeepingImportBankCsv => 'Importer un CSV bancaire';
+
+  @override
+  String bookkeepingExportConfirmed(int count) {
+    return 'Exporter les confirmés ($count)';
+  }
+
+  @override
+  String get bookkeepingChartOfAccounts => 'Plan comptable';
+
+  @override
+  String get bookkeepingEmpty =>
+      'Aucun brouillon. Importez des images de reçus ou un CSV bancaire.';
+
+  @override
+  String get bookkeepingSuggested => 'Suggérée';
+
+  @override
+  String get bookkeepingConfirmed => 'Confirmé';
+
+  @override
+  String get bookkeepingNeedsReview => 'À valider';
+
+  @override
+  String get bookkeepingConfirm => 'Confirmer';
+
+  @override
+  String get bookkeepingReopen => 'Rouvrir';
+
+  @override
+  String get bookkeepingEdit => 'Modifier';
+
+  @override
+  String get bookkeepingDelete => 'Supprimer';
+
+  @override
+  String get bookkeepingFieldVendor => 'Fournisseur ou description';
+
+  @override
+  String get bookkeepingFieldDate => 'Date (AAAA-MM-JJ)';
+
+  @override
+  String get bookkeepingFieldTotal => 'Total';
+
+  @override
+  String get bookkeepingFieldGst => 'TPS';
+
+  @override
+  String get bookkeepingFieldQst => 'TVQ';
+
+  @override
+  String get bookkeepingFieldCategory => 'Catégorie';
+
+  @override
+  String get bookkeepingUncategorised => 'Sans catégorie';
+
+  @override
+  String get bookkeepingInvalidValue => 'Vérifiez la date et les montants.';
+
+  @override
+  String get bookkeepingSave => 'Enregistrer';
+
+  @override
+  String get bookkeepingCancel => 'Annuler';
+
+  @override
+  String get bookkeepingNeedsCategory =>
+      'Choisissez une catégorie et saisissez un total non nul avant de confirmer.';
+
+  @override
+  String bookkeepingImported(int count) {
+    return '$count brouillons ajoutés';
+  }
+
+  @override
+  String bookkeepingSkippedPdf(String name) {
+    return '$name : le texte des PDF ne peut pas encore être lu, non importé.';
+  }
+
+  @override
+  String bookkeepingSkippedOcr(String name) {
+    return '$name : la reconnaissance de texte n\'est pas disponible sur cet appareil, non importé.';
+  }
+
+  @override
+  String bookkeepingSkippedNoText(String name) {
+    return '$name : aucun texte trouvé, non importé.';
+  }
+
+  @override
+  String bookkeepingSkippedUnsupported(String name) {
+    return '$name : type de fichier non pris en charge, non importé.';
+  }
+
+  @override
+  String bookkeepingSkippedCsv(String name) {
+    return '$name : colonnes non reconnues (une date, une description et un montant ou un débit sont requis).';
+  }
+
+  @override
+  String bookkeepingCsvSkipped(int credits, int unreadable) {
+    return '$credits dépôts et $unreadable lignes illisibles ignorés.';
+  }
+
+  @override
+  String bookkeepingImportFailed(String error) {
+    return 'Échec de l\'importation : $error';
+  }
+
+  @override
+  String get bookkeepingExportNone => 'Aucun brouillon confirmé à exporter.';
+
+  @override
+  String bookkeepingExported(int count, String filename) {
+    return '$count brouillons confirmés exportés sous $filename';
+  }
+
+  @override
+  String bookkeepingExportFailed(String error) {
+    return 'Échec de l\'exportation : $error';
+  }
+
+  @override
+  String get bookkeepingAccountCode => 'Code';
+
+  @override
+  String get bookkeepingAccountName => 'Nom';
+
+  @override
+  String get bookkeepingAccountKeywords =>
+      'Mots-clés de suggestion (séparés par des virgules)';
+
+  @override
+  String get bookkeepingAddAccount => 'Ajouter un compte';
+
+  @override
+  String get bookkeepingAccountCodeTaken => 'Ce code est déjà utilisé.';
+
+  @override
+  String get deploymentProfileTitle => 'Profil de déploiement';
+
+  @override
+  String get deploymentProfileExplanation =>
+      'Personnel : les fournisseurs de modèles cloud facultatifs suivent les interrupteurs Services cloud et modèles cloud, comme avant. Scellé : le modèle fonctionne sur cet ordinateur ou sur une machine locale que nous fournissons, et l\'inférence cloud plus puissante est limitée aux fournisseurs d\'entreprise couverts par un accord de traitement des données. Les services cloud doivent rester activés pour toute inférence cloud. Aucun fournisseur n\'est encore marqué comme couvert par un tel accord : une configuration scellée n\'utilise donc pour l\'instant aucune inférence cloud. Un changement s\'applique pleinement après le redémarrage de l\'application.';
+
+  @override
+  String get deploymentProfilePersonal => 'Personnel';
+
+  @override
+  String get deploymentProfileSealed => 'Scellé';
+
+  @override
+  String get deploymentProfileSaveFailed =>
+      'Le profil n\'a pas pu être enregistré. Il n\'a pas été modifié.';
+
+  @override
+  String get deploymentProfileConfirmTitle =>
+      'Passer à une configuration scellée ?';
+
+  @override
+  String get deploymentProfileConfirmBody =>
+      'Une configuration scellée garde le modèle en local et limite l\'inférence cloud plus puissante aux fournisseurs d\'entreprise couverts par un accord de traitement des données. Aucun fournisseur n\'est encore marqué comme couvert par un tel accord : aucun modèle cloud ne sera donc proposé. Vous pouvez revenir à Personnel à tout moment.';
+
+  @override
+  String get deploymentProfileConfirmCancel => 'Annuler';
+
+  @override
+  String get deploymentProfileConfirmAction => 'Passer à scellé';
+
+  @override
+  String get sealedLocalModelChecking =>
+      'Vérification de la capacité de cet ordinateur à charger un modèle local...';
+
+  @override
+  String get sealedLocalModelReadyTitle => 'Modèle local : prêt';
+
+  @override
+  String get sealedLocalModelReadyBody =>
+      'Cet ordinateur peut héberger un modèle local de bonne qualité, comme l\'exige une configuration scellée.';
+
+  @override
+  String get sealedLocalModelNotReadyTitle => 'Modèle local : pas prêt';
+
+  @override
+  String get sealedLocalModelNotReadyBody =>
+      'Cet ordinateur est en dessous de ce que demande un modèle local. Une machine locale que nous fournissons peut héberger le modèle.';
+
+  @override
+  String get sealedLocalModelUnknownTitle => 'Modèle local : inconnu';
+
+  @override
+  String get sealedLocalModelUnknownBody =>
+      'La vérification du matériel n\'est pas disponible ici ; nous ne pouvons donc pas dire si cet ordinateur peut héberger un modèle local. S\'il ne le peut pas, une machine locale que nous fournissons peut héberger le modèle.';
+
+  @override
+  String get codeBlockCopyTooltip => 'Copier le code';
+
+  @override
+  String get codeBlockCopied => 'Code copié dans le presse-papiers';
+
+  @override
+  String get conversationsTooltip => 'Conversations';
+
+  @override
+  String get conversationsTitle => 'Conversations';
+
+  @override
+  String get conversationsNew => 'Nouvelle conversation';
+
+  @override
+  String get conversationsMain => 'Principale';
+
+  @override
+  String get conversationsRename => 'Renommer';
+
+  @override
+  String get conversationsRenameTitle => 'Renommer la conversation';
+
+  @override
+  String get conversationsMoveToTrash => 'Mettre à la corbeille';
+
+  @override
+  String conversationsTrashSection(int count) {
+    return 'Corbeille ($count)';
+  }
+
+  @override
+  String get conversationsTrashEmpty => 'La corbeille est vide.';
+
+  @override
+  String get conversationsRestore => 'Restaurer';
+
+  @override
+  String get conversationsPurge => 'Supprimer définitivement';
+
+  @override
+  String get conversationsTrashed =>
+      'Mise à la corbeille sur cet appareil. L\'environnement d\'agent garde sa propre copie et n\'a pas de corbeille ; on ne lui demande de la terminer que si vous supprimez définitivement.';
+
+  @override
+  String get conversationsRestored => 'Restaurée depuis la corbeille.';
+
+  @override
+  String get conversationsBusy =>
+      'Attendez la fin de la réponse avant de changer de conversation.';
+
+  @override
+  String get conversationsPurgeApprovalTitle =>
+      'Supprimer définitivement une conversation';
+
+  @override
+  String conversationsPurgeApprovalSummary(String title, int count) {
+    return 'Supprimer définitivement « $title » ($count messages) de cet appareil. Cette action est irréversible.';
+  }
+
+  @override
+  String get conversationsPurgedNoRuntime =>
+      'Supprimée définitivement de cet appareil. Aucune copie de l\'environnement d\'agent n\'y était liée.';
+
+  @override
+  String get conversationsPurgedRuntimeEnded =>
+      'Supprimée définitivement de cet appareil, et l\'environnement d\'agent a terminé sa copie.';
+
+  @override
+  String get conversationsPurgedRuntimeNotReached =>
+      'Supprimée définitivement de cet appareil. L\'environnement d\'agent est resté injoignable, sa copie peut donc y rester.';
+
+  @override
+  String get conversationsPurgeDenied =>
+      'Non supprimée : l\'approbation a été refusée.';
+
+  @override
+  String get conversationsPurgeUnavailable =>
+      'Non supprimée : les approbations ne sont pas disponibles.';
+
+  @override
+  String get conversationsPurgeNotInTrash =>
+      'Non supprimée : la conversation n\'est plus dans la corbeille.';
+
+  @override
+  String accessProfileStepTitle(String product) {
+    return 'Que doit pouvoir faire $product ?';
+  }
+
+  @override
+  String get accessProfileStepIntro =>
+      'Choisissez le point de départ qui vous convient. Chaque profil règle les options ci-dessous et vous pouvez en modifier chacune avant de l\'appliquer. Tout reste modifiable plus tard dans les paramètres.';
+
+  @override
+  String get accessProfilePersonalTitle => 'Personnel';
+
+  @override
+  String get accessProfilePersonalSummary =>
+      'Local d\'abord, comme l\'application fonctionne aujourd\'hui. Les services infonuagiques suivent vos propres interrupteurs. L\'agent ne peut ni contrôler votre écran ni modifier ses propres compétences.';
+
+  @override
+  String get accessProfileBusinessTitle => 'Entreprise';
+
+  @override
+  String get accessProfileBusinessSummary =>
+      'Une configuration scellée pour le travail : le modèle reste local et l\'inférence infonuagique plus lourde est limitée aux fournisseurs liés par une entente de traitement des données. Aucun contrôle de l\'écran ni auto-modification.';
+
+  @override
+  String get accessProfileRegulatedTitle => 'Réglementé';
+
+  @override
+  String get accessProfileRegulatedSummary =>
+      'La configuration la plus stricte : scellée, avec les interrupteurs infonuagiques désactivés. Aucun contrôle de l\'écran ni auto-modification.';
+
+  @override
+  String get accessProfileOperatorTitle => 'Opérateur';
+
+  @override
+  String get accessProfileOperatorSummary =>
+      'Pour ceux qui veulent que l\'agent en fasse plus : le contrôle de l\'écran et l\'auto-amélioration sont demandés, et chacun ne s\'active qu\'après que vous avez lu les risques et confirmé.';
+
+  @override
+  String get accessProfileCustomized => 'Personnalisé';
+
+  @override
+  String get accessProfileWhatItSets => 'Ce que ce profil règle';
+
+  @override
+  String get accessProfileCustomizeTitle => 'Personnaliser';
+
+  @override
+  String get accessProfileApply => 'Appliquer ces réglages';
+
+  @override
+  String get accessProfileApplying => 'Application en cours…';
+
+  @override
+  String get accessSettingDeploymentProfile => 'Profil de déploiement';
+
+  @override
+  String get accessSettingCloudOutbound => 'Utilisation de l\'infonuagique';
+
+  @override
+  String get accessSettingLocalModel => 'Modèle local requis';
+
+  @override
+  String get accessSettingConnectors => 'Portée des connecteurs';
+
+  @override
+  String get accessSettingScreenControl => 'Contrôle de l\'écran';
+
+  @override
+  String get accessSettingSelfImprovement => 'Auto-amélioration de l\'agent';
+
+  @override
+  String get accessSettingApproval => 'Approbation des actions critiques';
+
+  @override
+  String get accessSettingLayout => 'Mode d\'affichage';
+
+  @override
+  String get accessSettingAudit => 'Visibilité des sauvegardes et de l\'audit';
+
+  @override
+  String get accessSettingAttachments =>
+      'Partage des pièces jointes avec l\'infonuagique';
+
+  @override
+  String get accessValueCloudOff =>
+      'Désactivé : les services infonuagiques et l\'interrupteur des modèles infonuagiques sont désactivés';
+
+  @override
+  String get accessValueCloudExisting =>
+      'Selon vos réglages dans Services infonuagiques (désactivé tant que vous ne l\'activez pas)';
+
+  @override
+  String get accessValueOn => 'Activé, après votre confirmation';
+
+  @override
+  String get accessValueOff => 'Désactivé';
+
+  @override
+  String get accessValueAlwaysOn =>
+      'Toujours actif : vous approuvez les courriels, paiements, suppressions et autres actions critiques';
+
+  @override
+  String get accessValueNotAvailableYet =>
+      'Pas encore disponible. Ce profil ne le modifie pas.';
+
+  @override
+  String get accessValueNotAvailableHere =>
+      'Non disponible sur cette configuration. Cela exige Hermes sur cet ordinateur, donc cela reste désactivé.';
+
+  @override
+  String get accessNoteLocalModel =>
+      'Les configurations scellées indiquent dans Paramètres généraux si cet ordinateur peut exécuter un modèle local. Rien n\'en bloque l\'usage pour l\'instant.';
+
+  @override
+  String get accessRiskNeedsConfirm =>
+      'Votre confirmation est nécessaire. Tant que vous ne confirmez pas, rien ne change.';
+
+  @override
+  String get accessRiskConfirm => 'J\'ai lu ceci et je l\'autorise';
+
+  @override
+  String get accessRiskScreenTitle => 'Contrôle de l\'écran';
+
+  @override
+  String get accessRiskScreenBody =>
+      'L\'agent peut voir votre écran et utiliser votre souris et votre clavier par l\'entremise de Hermes. Il peut voir tout ce qui est ouvert, y compris des messages privés et des mots de passe affichés, et il peut cliquer ou écrire à votre place. Vous pouvez le désactiver en tout temps.';
+
+  @override
+  String get accessRiskSelfTitle => 'Auto-amélioration de l\'agent';
+
+  @override
+  String get accessRiskSelfBody =>
+      'L\'agent peut créer, modifier et supprimer ses propres compétences, c\'est-à-dire des instructions et du code qu\'il exécute ensuite. Une erreur ou une mauvaise source pourrait changer son comportement sans que vous examiniez chaque modification. Vous pouvez le désactiver en tout temps; les compétences déjà modifiées le restent.';
+
+  @override
+  String get accessRiskSealedTitle => 'Configuration scellée';
+
+  @override
+  String get accessRiskSealedBody =>
+      'Le modèle doit s\'exécuter sur cet ordinateur ou sur une machine locale que nous fournissons, et l\'inférence infonuagique plus lourde est limitée aux fournisseurs liés par une entente de traitement des données. Aucun fournisseur n\'est marqué comme couvert pour l\'instant, donc aucun modèle infonuagique n\'est proposé. Vous pouvez revenir à Personnel dans les paramètres généraux.';
+
+  @override
+  String get accessApplyTitle => 'Résultat';
+
+  @override
+  String get accessApplyApplied => 'Enregistré';
+
+  @override
+  String get accessApplyUnchanged => 'Déjà réglé';
+
+  @override
+  String get accessApplyNotConfirmed => 'Non confirmé, donc inchangé';
+
+  @override
+  String get accessApplyFailed =>
+      'Impossible à enregistrer ou à confirmer. Rien n\'a été modifié.';
+
+  @override
+  String get accessApplyUnavailable => 'Non disponible, inchangé';
+
+  @override
+  String get accessApplyDone =>
+      'Ces réglages sont enregistrés. Vous pouvez les modifier plus tard dans les paramètres.';
+
+  @override
+  String get accessApplyIncomplete =>
+      'Certains réglages n\'ont pas été modifiés. Ce qui est affiché ci-dessus est ce qui est en vigueur.';
+
+  @override
+  String get selfImprovementTitle => 'Auto-amélioration de l\'agent';
+
+  @override
+  String get selfImprovementExplanation =>
+      'Désactivée par défaut. Lorsqu\'elle est activée, l\'agent peut créer, modifier et supprimer ses propres compétences.';
+
+  @override
+  String get selfImprovementUnavailable =>
+      'Non disponible sur cette configuration. Cela exige Hermes sur cet ordinateur, donc cela reste désactivé.';
+
+  @override
+  String get selfImprovementFailed =>
+      'Le changement n\'a pas pu être enregistré ni confirmé. Rien n\'a été modifié.';
+
+  @override
+  String get selfImprovementAuditFailed =>
+      'Le changement n\'a pas pu être inscrit au journal d\'audit, donc il n\'a pas été effectué.';
+
+  @override
+  String get selfImprovementConfirmAction => 'Autoriser';
+
+  @override
+  String get selfImprovementConfirmCancel => 'Annuler';
 }

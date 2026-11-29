@@ -10,7 +10,7 @@ For project-wide agent instructions, see [AGENTS.md](../AGENTS.md).
 | --- | --- |
 | Users | [User Guide](user-guide/USER_GUIDE.md) |
 | New developers | [Developer Onboarding](development/DEVELOPER_ONBOARDING.md) |
-| Contributors | [Development Workflow](archive/historical-reports/development/DEVELOPMENT_WORKFLOW.md) |
+| Contributors | [Contributing Guide](../CONTRIBUTING.md) |
 | Build/release work | [Building Guide](development/BUILDING_GUIDE.md) |
 | Tests | [Comprehensive Testing Guide](development/testing/COMPREHENSIVE_TESTING_GUIDE.md) |
 | Architecture | [System Architecture](architecture/SYSTEM_ARCHITECTURE.md) |
@@ -30,7 +30,8 @@ For project-wide agent instructions, see [AGENTS.md](../AGENTS.md).
 ## Development
 
 - [Developer Onboarding](development/DEVELOPER_ONBOARDING.md)
-- [Development Workflow](archive/historical-reports/development/DEVELOPMENT_WORKFLOW.md)
+- [Contributing Guide](../CONTRIBUTING.md)
+- [Archived Development Workflow (historical reference only)](archive/historical-reports/development/DEVELOPMENT_WORKFLOW.md)
 - [Building Guide](development/BUILDING_GUIDE.md)
 - [Build Scripts](development/BUILD_SCRIPTS.md)
 - [Testing Guide](development/testing/COMPREHENSIVE_TESTING_GUIDE.md)
@@ -49,6 +50,7 @@ For project-wide agent instructions, see [AGENTS.md](../AGENTS.md).
 ## Deployment And Operations
 
 - [Deployment Index](deployment/README.md)
+- [Dokploy](deployment/DOKPLOY.md) — hosted web and API
 - [Self Hosting](deployment/SELF_HOSTING.md)
 - [Docker Deployment](deployment/DOCKER_DEPLOYMENT.md)
 - [Complete Deployment Workflow](deployment/DEPLOYMENT_OVERVIEW.md)
