@@ -1,8 +1,6 @@
 # Pistisai Setup Guide
 
-Pistisai is a privacy-first companion shell for an agent runtime you choose during setup. It can connect to Hermes, OpenClaw, or another compatible agent gateway running on this device, another device in your tailnet, or a manual URL. The `pistisai_hosted` value exists in the setup model, but no hosted runtime service is verified or offered by this repository.
-
-There is no universal default runtime. Hermes is the first agent runtime path used for current testing. OpenClaw remains supported as the original agent integration target.
+Pistisai is a privacy-first companion shell for Hermes. The setup wizard connects to Hermes on this device or another device in your tailnet. OpenClaw is an optional harness (skill package), not a wizard choice. The `pistisai_hosted` value exists in the setup model, but no hosted runtime service is verified or offered by this repository.
 
 Ollama, LM Studio, and similar local model servers are optional support model providers for app-owned memory and background features. They are not the main agent endpoint.
 
@@ -13,12 +11,17 @@ Ollama, LM Studio, and similar local model servers are optional support model pr
 | Requirement | Minimum | Recommended |
 | --- | --- | --- |
 | OS | Windows 10+, Ubuntu 20.04+ | Windows 11, Ubuntu 22.04+ |
-| RAM | 8 GB | 16 GB+ |
-| GPU | None | GPU for local agent runtime or support model acceleration |
+| App hardware | No minimum defined yet; an ordinary desktop or laptop is expected to work | Same |
+| RAM for a local model (optional) | 8 GB (16 GB with no local model provider or GPU) | 16 GB+ |
+| GPU for a local model (optional) | None | NVIDIA or AMD GPU with 8 GB+ of video memory (Apple Silicon is detected but counts by total memory only) |
 | Storage | 500 MB app space | 2 GB+ plus model/agent runtime storage |
-| Agent runtime | Hermes, OpenClaw, or compatible agent gateway | Hermes for current test path |
+| Agent runtime | Hermes | Hermes is the only runtime the wizard connects to |
 | Support model provider | Optional | Ollama or LM Studio for memory/background features |
 | Secure mesh | Optional | Tailscale for multi-device and remote agent runtime paths |
+
+Hardware detection reports two separate results. "App runtime" is reported as supported unless detection fails, because no hardware minimum is defined for the app itself yet. "Local model" uses the RAM and GPU rows above and applies only to hosting a model on this computer, never to running the app. If this computer is below them, a local machine we provide can host the model. The setup wizard shows both results.
+
+GPU memory is read as follows. NVIDIA: `nvidia-smi` (Linux, Windows). AMD on Linux: `rocm-smi --showmeminfo vram --json` when installed, otherwise the amdgpu `mem_info_vram_total` file under `/sys/class/drm`. AMD on Windows: the 64-bit video memory value the driver writes to the registry; if the driver does not publish it, the GPU is listed with unknown memory rather than a guessed number. Apple Silicon (macOS, arm64): the GPU is detected, but it uses unified memory, so it has no separate video memory figure and the local-model decision uses total memory only. Intel and other GPUs are not detected. A missing tool or a command that times out means "not detected", never an error.
 
 Cloud features are optional. Local agent runtime use does not depend on the `pistisai_hosted` model value.
 
@@ -32,25 +35,13 @@ Choose where your agent runtime will run before or during the setup wizard.
 
 Use Hermes first when validating the current Pistisai direction. Install and start Hermes according to the Hermes project instructions, then provide its endpoint in the setup wizard.
 
-### OpenClaw Gateway
+### OpenClaw (optional harness)
 
-OpenClaw was the original agent runtime integration and remains supported.
+OpenClaw is not a setup-wizard choice. `BackendType` is Hermes only, and runtime discovery does not scan port `18789`. The optional skill package is `services/openclaw-skills/pistisai/`, installed with `scripts/install-openclaw-skill.sh` when you run OpenClaw yourself. The app has no OpenClaw gateway control screen.
 
-Typical local endpoint:
+### Custom agent gateway
 
-```bash
-http://localhost:18789
-```
-
-Health check:
-
-```bash
-curl http://localhost:18789/health
-```
-
-### Custom Agent Gateway
-
-Use a custom endpoint for a private server, local gateway, or compatible agent runtime API. For remote runtimes, prefer putting the runtime device inside your Tailscale tailnet.
+The current setup wizard does not offer a custom gateway. It connects to Hermes. `ConnectionMethod.custom` exists in code and is not shown on the connection step.
 
 Do not use raw Ollama or LM Studio endpoints here. They are support model providers unless wrapped by an agent runtime.
 
@@ -101,7 +92,7 @@ Not allowed:
 
 - main agent channel target
 - desktop-control authority
-- substitute for Hermes/OpenClaw/custom agent gateway setup
+- substitute for Hermes setup
 
 ---
 
@@ -145,9 +136,8 @@ The setup wizard is the authority for the first working configuration.
 
 Select the agent runtime this device should use:
 
-- Hermes
-- OpenClaw Gateway
-- Custom compatible agent gateway
+- Hermes on this device or another device in your tailnet. This is the only choice the wizard offers.
+- OpenClaw is an optional harness and is not listed.
 - Pistisai-hosted agent runtime (model value only; no verified hosted service)
 
 ### Runtime Location
@@ -235,7 +225,7 @@ For web/mobile access or cloud coordination, Pistisai should add an isolated per
 2. Confirm the main channel shows a connected agent runtime.
 3. Send a short test message.
 4. Open the avatar/voice companion sidecar.
-5. If using desktop control, run a low-risk permission test such as screenshot or notification.
+5. If the runtime plugin offers GUI control, allow it in GUI Automation. The app records that choice and does not capture the screen itself.
 6. If using Tailscale, test from a second device.
 7. If using a local model provider, run a memory/support-model health check from settings.
 

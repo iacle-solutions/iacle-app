@@ -1,6 +1,7 @@
 // Import Sentry FIRST to catch all errors from the very beginning
 import * as Sentry from '@sentry/node';
 import dotenv from 'dotenv';
+import { scrubSentryEvent } from './utils/sentry-scrub.js';
 
 // Load environment variables before anything else
 dotenv.config();
@@ -48,7 +49,8 @@ Sentry.init({
       delete event.extra.user.email;
     }
 
-    return event;
+    // Remove credential headers, cookies and token query params.
+    return scrubSentryEvent(event);
   },
 });
 
@@ -72,12 +74,14 @@ import userProfileRoutes, {
 } from './routes/user-profile.js';
 import cloudConnectorRoutes, {
   initializeCloudConnectorService,
+  relayInternalRouter,
 } from './routes/cloud-connector.js';
 import sessionRoutes from './routes/sessions.js';
 import clientLogRoutes from './routes/client-logs.js';
 import webhookRoutes from './routes/webhooks.js';
 import authRoutes from './routes/auth.js';
 import apiKeysRouter from './routes/api-keys.js';
+import accountDeletionRouter from './routes/account-deletion.js';
 import tunnelRoutes, { initializeTunnelService } from './routes/tunnels.js';
 import adminMetricsRoutes from './routes/admin-metrics.js';
 import alertConfigurationRoutes from './routes/alert-configuration.js';
@@ -316,9 +320,14 @@ registerRoutes('/users', userRoutes);
 // User profile management routes
 registerRoutes('/users', userProfileRoutes);
 registerRoutes('/cloud', cloudConnectorRoutes);
+// Relay-only ownership check: not under /api, shared-secret protected (#1155).
+app.use('/internal/relay', relayInternalRouter);
 
 // API Key management routes (for service-to-service authentication)
 registerRoutes('/api-keys', apiKeysRouter);
+
+// Self-service account deletion (authenticated, confirmation required)
+registerRoutes('/account', accountDeletionRouter);
 
 if (LEGACY_TUNNEL_ROUTES_ENABLED) {
   registerRoutes('/tunnels', tunnelRoutes);

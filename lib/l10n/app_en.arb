@@ -53,7 +53,7 @@
   "desktopFileOperations": "File Operations",
   "desktopFileOperationsSubtitle": "Manage file operations and permissions",
   "desktopGuiAutomation": "GUI Automation",
-  "desktopGuiAutomationSubtitle": "Configure desktop automation",
+  "desktopGuiAutomationSubtitle": "Runtime plugin. Off unless that runtime provides it.",
   "llmProviderSettingsTitle": "LLM Provider Settings",
   "llmProviderHermesDescription": "This application uses Hermes Agent as the primary runtime. Chat and related features go through your local Hermes install.",
   "llmProviderOpenConfig": "Open Config",
@@ -170,6 +170,13 @@
   "connectionDeviceMeshSubtitle": "Registered devices and cloud presence",
   "connectionStatusTitle": "Connection Status",
   "connectionStatusSubtitle": "View current connection status",
+  "connectionRemoteHubTitle": "Remote hub access",
+  "connectionRemoteHubSubtitle": "Off by default. When on, the hub listens beyond this computer and every private endpoint requires a token. Applies after a restart.",
+  "connectionRemoteHubRestart": "Restart the app to apply this change.",
+  "connectionRemoteHubTokenLabel": "Hub token (enter this on your phone)",
+  "connectionRemoteHubTokenPending": "A token will be created when the app restarts.",
+  "connectionRemoteHubCopy": "Copy token",
+  "connectionRemoteHubCopied": "Hub token copied.",
   "connectionRerunWizard": "Re-run Setup Wizard",
   "connectionRerunWizardSubtitle": "Configure gateway connection again",
   "connectionRerunWizardBody": "This will clear your saved setup configuration and restart the setup wizard. You will need to reconfigure your gateway connection.\n\nContinue?",
@@ -567,6 +574,10 @@
   "agentDetailStop": "Stop",
   "agentDetailRestart": "Restart",
   "agentDetailInformation": "Information",
+  "agentControlNotAvailable": "Agent control is not available for this runtime yet",
+  "@agentControlNotAvailable": {
+    "description": "Shown instead of Start/Stop/Restart when the active agent runtime (for example Hermes) cannot start or stop agents"
+  },
   "agentDetailId": "ID",
   "agentStateIdle": "Idle",
   "agentStateStarting": "Starting...",
@@ -758,7 +769,9 @@
   "mobileHubHostLabel": "Desktop Tailscale MagicDNS name",
   "mobileHubHostHelper": "Same tailnet as the PC. Android allows cleartext only to *.ts.net.",
   "mobileHubConnect": "Connect to desktop hub",
-  "mobileHubRemoteAccessNote": "By default the desktop app only accepts connections from the same computer. A setting to let this phone connect is not available yet, so this connection fails with standard desktop builds.",
+  "mobileHubTokenLabel": "Hub token",
+  "mobileHubTokenHelper": "Copy this from desktop Settings → Connections → Remote hub access. Needed for chat through a remote hub.",
+  "mobileHubRemoteAccessNote": "By default the desktop hub only accepts this computer. On the PC, open Settings → Connections and turn on Remote hub access, then restart the desktop app and enter its hub token here.",
   "welcomeSubtitle": "Your agent companion.\nFully offline until you choose to connect.",
   "welcomeHint": "Type a message below or tap /new to start fresh. Connect an agent runtime in Settings for AI responses and agent features.",
   "messageInputPlaceholder": "Type your message...",
@@ -1331,12 +1344,10 @@
   "configSupportProviders": "Support Model Providers",
   "configSupportProvidersSubtitle": "Optional helpers for memory, summaries, OCR cleanup, and background tasks",
   "configSupportProvidersNote": "Support providers cannot complete setup or receive desktop-control authority unless wrapped by an agent runtime.",
-  "configRequestPolicy": "Runtime Request Policy",
   "configWindow": "Window",
   "configCloseToTray": "Keep running in the tray when closed",
   "configCloseToTraySubtitle": "When off, closing the window quits the app.",
   "configNotAvailableYetNote": "Not available yet: language, notifications, proxy, request timeouts, security, history and developer settings. The app does not offer these controls until it can apply them.",
-  "configAutoRestart": "Auto-restart Runtime on Failure",
   "configAppearance": "Appearance",
   "configTheme": "Theme",
   "configCacheManagement": "Cache Management",
@@ -1417,8 +1428,8 @@
     }
   },
   "configLocalAgentData": "Local agent data",
-  "configLocalAgentDataSubtitle": "Export or permanently delete on-device agent data (conversations, memories, logs). Local wipe finishes in seconds; cloud account deletion is separate.",
-  "configExportLocalAgentData": "Export all local data",
+  "configLocalAgentDataSubtitle": "Export or permanently delete on-device agent data (conversations, memories, logs). The export is a plain, unencrypted JSON file: keep it private, or use the encrypted Agent backup above. Local wipe finishes in seconds; cloud account deletion is separate.",
+  "configExportLocalAgentData": "Export all local data (unencrypted JSON)",
   "configDeleteLocalAgentData": "Delete all local data",
   "configDeleteLocalAgentDataTitle": "Delete all local agent data?",
   "configDeleteLocalAgentDataConfirm": "This permanently deletes on-device agent data: the local database, the encrypted conversation store, the avatar Markdown files in the agent skill folder and the app's temporary captures. Your agent runtime keeps its own copy of the chat; this app will not import messages from before the wipe again, but it cannot delete them from the runtime. Cloud account data is not removed. This cannot be undone.",
@@ -1456,6 +1467,105 @@
     }
   },
   "configLocalAgentDataDeleteIncomplete": "Deletion finished but verification found remaining rows. Check Storage diagnostics.",
+  "configAgentBackup": "Agent backup",
+  "configAgentBackupSubtitle": "Saves the agent's own state to one encrypted file so it can be recovered after a reinstall or machine change: conversations, memories, personality and identity, the action log, and Hermes reconnect settings (URL only). The file is encrypted with a passphrase you choose; if you lose the passphrase, the backup cannot be restored. It never includes API keys, tokens or passwords, and it does not include business data or documents.",
+  "configAgentBackupPassphraseTitle": "Protect this backup with a passphrase",
+  "configAgentBackupPassphraseIntro": "The backup file is encrypted with a key made from your passphrase. The passphrase is not saved anywhere and is not written in the file.",
+  "configAgentBackupPassphraseWarning": "If you lose this passphrase, this backup cannot be restored. It cannot be recovered or reset, by you or by anyone else.",
+  "configAgentBackupPassphraseLabel": "Passphrase",
+  "configAgentBackupPassphraseConfirmLabel": "Confirm passphrase",
+  "configAgentBackupPassphraseTooShort": "Use at least {min} characters.",
+  "@configAgentBackupPassphraseTooShort": {
+    "placeholders": {
+      "min": {
+        "type": "int"
+      }
+    }
+  },
+  "configAgentBackupPassphraseMismatch": "The two passphrases do not match.",
+  "configAgentBackupPassphraseShow": "Show passphrase",
+  "configAgentBackupPassphraseHide": "Hide passphrase",
+  "configAgentBackupCreateAction": "Create encrypted backup",
+  "configAgentBackupRestorePassphraseTitle": "Enter the backup passphrase",
+  "configAgentBackupRestorePassphraseHelp": "Enter the passphrase you chose when you made this backup. If it is lost, the backup cannot be restored.",
+  "configAgentBackupUnlockAction": "Unlock",
+  "configAgentBackupWrongPassphrase": "Wrong passphrase, or the backup file was changed or damaged. Nothing was restored.",
+  "configAgentBackupWorking": "Working... this takes a few seconds.",
+  "configAgentBackupLegacyTitle": "This backup is not encrypted",
+  "configAgentBackupLegacyWarning": "This file was made by an older version of the app and is not encrypted: anyone who gets a copy can read your conversations and memories. You can still restore it so you do not lose your data. Afterwards, create a new encrypted backup and delete this file. New backups are always encrypted.",
+  "configAgentBackupLegacyAction": "Restore anyway",
+  "configAgentBackupNow": "Back up agent",
+  "configAgentBackupRestore": "Restore agent from file",
+  "configAgentBackupNever": "No agent backup yet.",
+  "configAgentBackupLastOk": "Last successful agent backup: {time}",
+  "@configAgentBackupLastOk": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "configAgentBackupLastFailed": "Last attempt failed: {error}",
+  "@configAgentBackupLastFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "configAgentBackupSaved": "Encrypted agent backup saved to {filename}",
+  "@configAgentBackupSaved": {
+    "placeholders": {
+      "filename": {
+        "type": "String"
+      }
+    }
+  },
+  "configAgentBackupFailed": "Agent backup failed: {error}",
+  "@configAgentBackupFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "configAgentBackupRestoreTitle": "Restore agent from backup?",
+  "configAgentBackupRestoreConfirm": "This backup was made on {date} and holds {rows} records. Restoring replaces this device's conversations, memories, personality and agent settings with the backup. Secrets are not part of a backup and are not changed. This cannot be undone.",
+  "@configAgentBackupRestoreConfirm": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "rows": {
+        "type": "int"
+      }
+    }
+  },
+  "configAgentBackupNoAuditHistory": "This backup was made before the action log was included, so it carries no action history. The action log on this device is left as it is.",
+  "configAgentBackupRestoreAction": "Restore",
+  "configAgentBackupRestored": "Agent restored and reloaded. Your conversations, personality, theme and agent connection now show the backup.",
+  "configAgentBackupRestoredRestart": "Agent restored. Restart the app to apply it everywhere.",
+  "configAgentBackupRestoredPartial": "Agent restored, but these parts could not be reloaded and still show the previous state: {parts}. Restart the app to apply them.",
+  "@configAgentBackupRestoredPartial": {
+    "placeholders": {
+      "parts": {
+        "type": "String"
+      }
+    }
+  },
+  "configAgentBackupChatNotSaved": "Until you restart, new chat messages are not saved.",
+  "configAgentBackupPartChat": "conversations",
+  "configAgentBackupPartPersonality": "personality",
+  "configAgentBackupPartTheme": "theme",
+  "configAgentBackupPartRuntime": "agent connection",
+  "configAgentBackupRestoreFailed": "Agent restore failed: {error}",
+  "@configAgentBackupRestoreFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "configUpdateMajor": "Major version - may include breaking changes",
   "configUpdateMinor": "Minor version - new features and improvements",
   "configUpdatePatch": "Patch version - bug fixes and security updates",
@@ -1790,19 +1900,13 @@
   "eventsPause": "Pause",
   "eventsWaiting": "Waiting for agent events…",
   "guiTitle": "GUI Automation",
-  "guiScreenshot": "Screenshot",
-  "guiAnalyze": "Analyze",
-  "guiActionsUnavailable": "Running actions from this screen is not available yet.",
-  "guiResult": "Result",
-  "guiLocalRuntime": "GUI Automation uses the local agent runtime.",
-  "guiScreenshotSaved": "Screenshot saved: {path}",
-  "@guiScreenshotSaved": {
-    "placeholders": {
-      "path": {
-        "type": "String"
-      }
-    }
-  },
+  "guiActionsUnavailable": "GUI control is off for this runtime. The runtime plugin does that work, and this runtime has none.",
+  "guiLocalRuntime": "Hermes computer-use tools do GUI control. This app does not capture the screen or send it anywhere.",
+  "guiHarnessConsent": "Allow the runtime plugin to use its GUI tools",
+  "guiHarnessAllowed": "Allowed. The runtime plugin does the work. This app does not capture the screen.",
+  "guiAuditUnavailable": "GUI control stays off because the audit log could not be written.",
+  "guiStateUnavailable": "Screen control stays off. This app cannot reach the Hermes folder where the plugin reads this setting.",
+  "guiStateWriteFailed": "The setting could not be saved, so screen control stays as it was.",
   "adminUsersTitle": "User Management",
   "adminUsersSubtitle": "View and manage user accounts, subscriptions, and permissions",
   "adminUsersSearchHint": "Search by email, username, or user ID...",
@@ -2267,6 +2371,43 @@
   "@approvalCategoryCustom": {
     "description": "Label for custom workflow-marked critical actions."
   },
+  "approvalCategoryShell": "Run a command",
+  "@approvalCategoryShell": {
+    "description": "Label for an agent tool call that runs a shell command or code."
+  },
+  "approvalCategoryFileWrite": "Write a file outside the workspace",
+  "@approvalCategoryFileWrite": {
+    "description": "Label for an agent tool call that writes a file outside the workspace."
+  },
+  "approvalCategoryEmailSend": "Send an email or message",
+  "@approvalCategoryEmailSend": {
+    "description": "Label for an agent tool call that sends an email, message or invoice."
+  },
+  "approvalCategoryPayment": "Make a payment",
+  "@approvalCategoryPayment": {
+    "description": "Label for an agent tool call that pays or refunds."
+  },
+  "approvalCategoryDeletion": "Delete something",
+  "@approvalCategoryDeletion": {
+    "description": "Label for an agent tool call that deletes data."
+  },
+  "approvalToolLine": "Tool: {tool}",
+  "@approvalToolLine": {
+    "description": "Names the agent tool waiting for approval.",
+    "placeholders": {
+      "tool": {
+        "type": "String"
+      }
+    }
+  },
+  "approvalPausedNotice": "The agent is paused until you decide. Approving allows this one action only.",
+  "@approvalPausedNotice": {
+    "description": "Explains that the agent waits and that the answer covers one call."
+  },
+  "approvalApproveOnce": "Approve once",
+  "@approvalApproveOnce": {
+    "description": "Button that approves exactly one tool call."
+  },
   "approvalPendingBanner": "Pending approval",
   "@approvalPendingBanner": {
     "description": "Banner chip when a critical action awaits approval."
@@ -2304,6 +2445,18 @@
   "chatHistoryNotSaved": "Chat history is not being saved on this device. Check that the system keyring is available, then restart the app.",
   "@chatHistoryNotSaved": {
     "description": "Warning above the chat when saving the conversation history failed."
+  },
+  "chatStopReply": "Stop",
+  "@chatStopReply": {
+    "description": "Label of the button that stops a reply while it is written. Used only when the agent runtime really cancels the work."
+  },
+  "chatStopShowingReply": "Stop showing reply",
+  "@chatStopShowingReply": {
+    "description": "Label of the stop button when the agent runtime cannot cancel: the app stops showing the reply but the agent may keep working."
+  },
+  "chatReplyStopped": "Stopped",
+  "@chatReplyStopped": {
+    "description": "Small note under a reply the user stopped; the text above it is what had arrived."
   },
   "sessionsTabAgents": "Agent sessions",
   "sessionsTabScheduled": "Scheduled",
@@ -2358,5 +2511,779 @@
   },
   "adminDnsValidationNoDetails": "No details were returned for this record.",
   "adminEmailSaveNotAvailable": "Saving email provider settings is not available yet: the server does not accept this configuration from the app. Nothing on this form is saved.",
-  "adminEmailSaveNotAvailableButton": "Save (not available yet)"
+  "adminEmailSaveNotAvailableButton": "Save (not available yet)",
+  "cloudServicesTitle": "Cloud services",
+  "cloudServicesSubtitleDefault": "Off by default. While off, nothing is sent to the {product} cloud service.",
+  "@cloudServicesSubtitleDefault": {
+    "placeholders": {
+      "product": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudServicesSubtitleOnRegistered": "On. This device is registered with the {product} cloud service. Brain sync and chat history use it from their next sync.",
+  "@cloudServicesSubtitleOnRegistered": {
+    "placeholders": {
+      "product": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudServicesSubtitleOnPending": "On. Brain sync and chat history use the {product} cloud service from their next sync. Device registration has not completed; the app tries again the next time it starts.",
+  "@cloudServicesSubtitleOnPending": {
+    "placeholders": {
+      "product": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudServicesSubtitleOff": "Off. Nothing more is sent to the {product} cloud service. Data already uploaded stays on the server: turning this off does not delete it.",
+  "@cloudServicesSubtitleOff": {
+    "placeholders": {
+      "product": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudServicesSaveFailed": "Could not save this setting. Nothing was changed.",
+  "cloudServicesDialogTitle": "Turn on cloud services?",
+  "cloudServicesDialogIntro": "While this is on, the app sends the following to the {product} cloud service:",
+  "@cloudServicesDialogIntro": {
+    "placeholders": {
+      "product": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudServicesDialogDeviceRegistration": "Device registration and a heartbeat every 2 minutes: this device's ID, name, platform and app version.",
+  "cloudServicesDialogBrainSync": "Brain sync every 5 minutes: agent activity events and pending record changes stored on this device are uploaded, and recent events are downloaded.",
+  "cloudServicesDialogChatHistory": "Chat history, while you are signed in: your conversations and their messages are uploaded, and conversations saved on the server are downloaded.",
+  "cloudServicesDialogWebNote": "In the web app, chat history is uploaded only while this is on. With it off, the current session stays in memory and is not stored in the browser or on the server.",
+  "wizardCloudServicesQuietNote": "Cloud services are off. You can turn them on later in Settings.",
+  "cloudServicesDialogOutro": "You can turn this off at any time. Turning it off stops new uploads; it does not delete data already uploaded.",
+  "cloudServicesDialogCancel": "Cancel",
+  "cloudServicesDialogConfirm": "Turn on",
+  "localModelCheckChecking": "Checking whether this computer can host a local model...",
+  "appRuntimeCheckSupportedTitle": "The app can run on this computer",
+  "appRuntimeCheckSupportedBody": "No hardware minimum is defined for the app itself yet, so an ordinary desktop or laptop is reported as supported unless detection fails. This is separate from the local model check below.",
+  "appRuntimeCheckUnknownTitle": "Could not check whether the app can run here",
+  "appRuntimeCheckUnknownBody": "Hardware detection did not return a result. This does not mean the app cannot run on this computer: no hardware minimum is defined for the app itself yet.",
+  "localModelCheckSectionLabel": "Local model (separate from running the app)",
+  "localModelGpuNote": "GPU memory is detected for NVIDIA and AMD graphics cards. Apple Silicon GPUs share system memory, so for them only total memory counts. Intel and other GPUs are not detected.",
+  "localModelCheckSufficientTitle": "This computer can host a local model",
+  "localModelCheckSufficientBody": "Your agent runtime and its local model can run here.",
+  "localModelCheckInsufficientTitle": "This computer may not have enough hardware for a local model",
+  "localModelCheckInsufficientBody": "You can still use the app here: the model can run on a local machine we provide, or on another computer you choose.",
+  "localModelCheckUnknownTitle": "Hardware check not available",
+  "localModelCheckUnknownBody": "A local model needs about {recommendedGb} GB of memory. If this computer has less, the model can run on a local machine we provide.",
+  "@localModelCheckUnknownBody": {
+    "placeholders": {
+      "recommendedGb": {
+        "type": "int"
+      }
+    }
+  },
+  "localModelReasonUnsupportedPlatform": "Hardware detection is not available on this platform.",
+  "localModelReasonProbeFailed": "The hardware check did not return a result.",
+  "localModelReasonUnsupportedArchitecture": "Processor architecture {architecture} is not supported for local models.",
+  "@localModelReasonUnsupportedArchitecture": {
+    "placeholders": {
+      "architecture": {
+        "type": "String"
+      }
+    }
+  },
+  "localModelReasonBelowMinimum": "Detected {memoryGb} GB of memory. A local model needs at least {minimumGb} GB, and {recommendedGb} GB is recommended.",
+  "@localModelReasonBelowMinimum": {
+    "placeholders": {
+      "memoryGb": {
+        "type": "String"
+      },
+      "minimumGb": {
+        "type": "int"
+      },
+      "recommendedGb": {
+        "type": "int"
+      }
+    }
+  },
+  "localModelReasonMiddleZone": "Detected {memoryGb} GB of memory. Below {recommendedGb} GB, a local model only fits when a local model provider such as Ollama or LM Studio is already running on this computer.",
+  "@localModelReasonMiddleZone": {
+    "placeholders": {
+      "memoryGb": {
+        "type": "String"
+      },
+      "recommendedGb": {
+        "type": "int"
+      }
+    }
+  },
+  "localModelReasonMiddleZoneProvider": "Detected {memoryGb} GB of memory and a running local model provider: {providers}.",
+  "@localModelReasonMiddleZoneProvider": {
+    "placeholders": {
+      "memoryGb": {
+        "type": "String"
+      },
+      "providers": {
+        "type": "String"
+      }
+    }
+  },
+  "localModelReasonMiddleZoneGpu": "Detected {memoryGb} GB of memory and a GPU with {gpuMemoryGb} GB of video memory.",
+  "@localModelReasonMiddleZoneGpu": {
+    "placeholders": {
+      "memoryGb": {
+        "type": "String"
+      },
+      "gpuMemoryGb": {
+        "type": "String"
+      }
+    }
+  },
+  "localModelReasonMeetsRecommended": "Detected {memoryGb} GB of memory ({architecture}).",
+  "@localModelReasonMeetsRecommended": {
+    "placeholders": {
+      "memoryGb": {
+        "type": "String"
+      },
+      "architecture": {
+        "type": "String"
+      }
+    }
+  },
+  "localModelReasonProviderReachable": "Memory could not be read, but a local model provider is already running on this computer: {providers}.",
+  "@localModelReasonProviderReachable": {
+    "placeholders": {
+      "providers": {
+        "type": "String"
+      }
+    }
+  },
+  "localModelArchitectureUnknown": "architecture not detected",
+  "downloadLocalModelRequirement": "Running a local model on the same computer needs about {recommendedGb} GB of memory. With less, the app can use a local machine we provide to run the model.",
+  "@downloadLocalModelRequirement": {
+    "placeholders": {
+      "recommendedGb": {
+        "type": "int"
+      }
+    }
+  },
+  "connectorsTitle": "Connectors",
+  "connectorsNav": "Connectors",
+  "connectorsSearchHint": "Search connectors",
+  "connectorsFilterAll": "All ({count})",
+  "@connectorsFilterAll": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "connectorsFilterConnected": "Connected ({count})",
+  "@connectorsFilterConnected": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "connectorsFilterAvailable": "Available ({count})",
+  "@connectorsFilterAvailable": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "connectorsCategoryAll": "All categories",
+  "connectorsCategoryProductivity": "Productivity",
+  "connectorsCategoryEmail": "Email",
+  "connectorsSectionConnected": "Connected",
+  "connectorsSectionAvailable": "Available",
+  "connectorsEmptyConnected": "No connected accounts",
+  "connectorsEmptyAvailable": "No connectors match",
+  "connectorsConnectedBadge": "Connected",
+  "connectorsAddTooltip": "View connector",
+  "connectorsScopedTools": "Scoped tools",
+  "connectorsNoTools": "No tools are granted",
+  "connectorsToolsNotGranted": "These tools are not granted until an account is connected.",
+  "connectorsAlias": "Account alias",
+  "connectorsLastSync": "Last successful sync",
+  "connectorsLastSyncNever": "No successful sync",
+  "connectorsAliasEmpty": "No alias",
+  "connectorsHealth": "Health",
+  "connectorsHealthHealthy": "Healthy",
+  "connectorsHealthDegraded": "Degraded",
+  "connectorsHealthUnknown": "Unknown",
+  "connectorsRevoke": "Revoke",
+  "connectorsReconnect": "Reconnect",
+  "connectorsActionNotAvailable": "Not available yet",
+  "connectorsReadOnlyNote": "Read-only. Nothing is sent.",
+  "accountDeletionTitle": "Delete my account",
+  "accountDeletionSubtitle": "Permanently delete your {product} cloud account and its server data.",
+  "@accountDeletionSubtitle": {
+    "placeholders": {
+      "product": {
+        "type": "String"
+      }
+    }
+  },
+  "accountDeletionDialogTitle": "Delete your account?",
+  "accountDeletionDialogBody": "This permanently deletes your {product} cloud account and the data stored for it on our server: sessions, subscriptions, conversations, preferences and usage records. It cannot be undone.",
+  "@accountDeletionDialogBody": {
+    "placeholders": {
+      "product": {
+        "type": "String"
+      }
+    }
+  },
+  "accountDeletionLocalDataNote": "It does not delete data stored on this device. To remove that, use \"Delete all local data\" under Local agent data in Configuration.",
+  "accountDeletionTypePrompt": "To confirm, type {phrase} below, exactly as shown.",
+  "@accountDeletionTypePrompt": {
+    "placeholders": {
+      "phrase": {
+        "type": "String"
+      }
+    }
+  },
+  "accountDeletionPhraseLabel": "Confirmation phrase",
+  "accountDeletionConfirmAction": "Delete my account",
+  "accountDeletionWorking": "Deleting your account...",
+  "accountDeletionDone": "Your account was deleted and you were signed out. Data on this device was not deleted.",
+  "accountDeletionErrorCloudOff": "Cloud services are off, so nothing was sent and your account was not deleted. Turn on Cloud services in General settings, then try again.",
+  "accountDeletionErrorRateLimited": "Too many deletion attempts. Your account was not deleted. Try again in an hour.",
+  "accountDeletionErrorUnauthorized": "Your sign-in is no longer valid, so your account was not deleted. Sign in again and retry.",
+  "accountDeletionErrorSubscriptionActive": "Cancel your paid plan first, then delete your account. Your account was not deleted and you are still signed in.",
+  "accountDeletionErrorNetwork": "Could not reach the server, so your account was not deleted. Check your connection and retry.",
+  "accountDeletionErrorServer": "The server did not delete your account ({detail}). You are still signed in.",
+  "@accountDeletionErrorServer": {
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      }
+    }
+  },
+  "adminBackupsTitle": "Backups",
+  "adminBackupsRefresh": "Refresh backup status",
+  "adminBackupRestoreReady": "Restore ready",
+  "adminBackupYes": "Yes",
+  "adminBackupNo": "No",
+  "adminBackupLastBackup": "Last backup",
+  "adminBackupNone": "No backup yet",
+  "adminBackupAgeNow": "Just now",
+  "adminBackupAgeMinutes": "{count} min ago",
+  "@adminBackupAgeMinutes": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "adminBackupAgeHours": "{count} h ago",
+  "@adminBackupAgeHours": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "adminBackupAgeDays": "{count} d ago",
+  "@adminBackupAgeDays": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "adminBackupLastVerification": "Last verification",
+  "adminBackupVerifyPassed": "Passed",
+  "adminBackupVerifyNotRun": "Not verified yet",
+  "adminBackupVerifyFailed": "Failed: {reason}",
+  "@adminBackupVerifyFailed": {
+    "placeholders": {
+      "reason": {"type": "String"}
+    }
+  },
+  "adminBackupReasonChecksumMismatch": "the backup file does not match its checksum",
+  "adminBackupReasonFileMissing": "the backup file is missing",
+  "adminBackupReasonEmptyFile": "the backup file is empty",
+  "adminBackupReasonError": "verification stopped because of an error",
+  "adminBackupReasonUnknown": "unknown reason",
+  "adminBackupNotReadyNoBackup": "There is no backup to restore from.",
+  "adminBackupNotReadyNotVerified": "The latest backup has not been verified.",
+  "adminBackupNotReadyVerificationFailed": "The latest backup failed verification.",
+  "adminBackupNotReadyFileMissing": "The latest backup file is missing.",
+  "adminBackupShowDetails": "Show details",
+  "adminBackupHideDetails": "Hide details",
+  "adminBackupRetention": "Retention",
+  "adminBackupRetentionValue": "{days} days, up to {max} backups",
+  "@adminBackupRetentionValue": {
+    "placeholders": {
+      "days": {"type": "int"},
+      "max": {"type": "int"}
+    }
+  },
+  "adminBackupAppVersion": "App version",
+  "adminBackupEnvironment": "Environment",
+  "adminBackupDatabaseReachable": "Database reachable",
+  "adminBackupLastAttempt": "Last backup attempt",
+  "adminBackupAttemptNotRecorded": "Not recorded",
+  "adminBackupAttemptOk": "Succeeded {when}",
+  "@adminBackupAttemptOk": {
+    "placeholders": {
+      "when": {"type": "String"}
+    }
+  },
+  "adminBackupAttemptFailed": "Failed {when}: {reason}",
+  "@adminBackupAttemptFailed": {
+    "placeholders": {
+      "when": {"type": "String"},
+      "reason": {"type": "String"}
+    }
+  },
+  "adminBackupNoRestoreTest": "Verification checks the backup file only. No trial restore has been run.",
+  "adminBackupErrorUnauthorized": "Your session has expired. Sign in again to see backup status.",
+  "adminBackupErrorForbidden": "Your account is not allowed to see backup status.",
+  "adminBackupErrorCloudOff": "Cloud services are off, so backup status was not requested. Turn them on in Settings to see it.",
+  "adminBackupErrorNetwork": "Backup status could not be loaded. Check the connection and try again.",
+  "navHome": "Home",
+  "@navHome": {
+    "description": "Sidebar entry for the chat home."
+  },
+  "navSectionNavigation": "Navigation",
+  "@navSectionNavigation": {
+    "description": "Sidebar section title."
+  },
+  "navOverview": "Overview",
+  "@navOverview": {
+    "description": "Sidebar entry."
+  },
+  "navChannels": "Channels",
+  "@navChannels": {
+    "description": "Sidebar entry."
+  },
+  "navSessions": "Sessions",
+  "@navSessions": {
+    "description": "Sidebar entry."
+  },
+  "navRuntimes": "Runtimes",
+  "@navRuntimes": {
+    "description": "Sidebar entry for agent runtimes."
+  },
+  "navUsage": "Usage",
+  "@navUsage": {
+    "description": "Sidebar entry."
+  },
+  "navSectionManagement": "Management",
+  "@navSectionManagement": {
+    "description": "Sidebar section title."
+  },
+  "navAgents": "Agents",
+  "@navAgents": {
+    "description": "Sidebar entry."
+  },
+  "navSkills": "Skills",
+  "@navSkills": {
+    "description": "Sidebar entry."
+  },
+  "navNodes": "Nodes",
+  "@navNodes": {
+    "description": "Sidebar entry."
+  },
+  "navCronJobs": "Cron Jobs",
+  "@navCronJobs": {
+    "description": "Sidebar entry for scheduled jobs."
+  },
+  "navSectionAdvanced": "Advanced",
+  "@navSectionAdvanced": {
+    "description": "Sidebar section title."
+  },
+  "navConfig": "Config",
+  "@navConfig": {
+    "description": "Sidebar entry."
+  },
+  "navDebug": "Debug",
+  "@navDebug": {
+    "description": "Sidebar entry."
+  },
+  "navLogs": "Logs",
+  "@navLogs": {
+    "description": "Sidebar entry."
+  },
+  "navDocs": "Docs",
+  "@navDocs": {
+    "description": "Sidebar link to the online documentation."
+  },
+  "bannerNoAgentRuntime": "No agent runtime",
+  "@bannerNoAgentRuntime": {
+    "description": "Top banner text when no agent runtime is active."
+  },
+  "bannerRuntimeHealthy": "Runtime healthy",
+  "@bannerRuntimeHealthy": {
+    "description": "Top banner chip: the runtime answers."
+  },
+  "bannerRuntimeOffline": "Runtime offline",
+  "@bannerRuntimeOffline": {
+    "description": "Top banner chip: the runtime does not answer."
+  },
+  "bannerRuntimeModelCount": "{count, plural, =1{1 runtime model} other{{count} runtime models}}",
+  "@bannerRuntimeModelCount": {
+    "description": "Top banner chip with the number of models the runtime offers.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "trayShow": "Show {productName}",
+  "@trayShow": {
+    "description": "System tray menu item that shows the main window.",
+    "placeholders": {
+      "productName": {
+        "type": "String"
+      }
+    }
+  },
+  "trayHide": "Hide to Tray",
+  "@trayHide": {
+    "description": "System tray menu item that hides the window."
+  },
+  "trayStatusLine": "Status: {status}",
+  "@trayStatusLine": {
+    "description": "Disabled system tray menu line showing the connection state.",
+    "placeholders": {
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "trayStatusConnected": "Connected",
+  "@trayStatusConnected": {
+    "description": "Tray connection state."
+  },
+  "trayStatusPartiallyConnected": "Partially Connected",
+  "@trayStatusPartiallyConnected": {
+    "description": "Tray connection state."
+  },
+  "trayStatusConnecting": "Connecting...",
+  "@trayStatusConnecting": {
+    "description": "Tray connection state."
+  },
+  "trayStatusDisconnected": "Disconnected",
+  "@trayStatusDisconnected": {
+    "description": "Tray connection state."
+  },
+  "traySettings": "Settings",
+  "@traySettings": {
+    "description": "System tray menu item that opens settings."
+  },
+  "trayQuit": "Quit",
+  "@trayQuit": {
+    "description": "System tray menu item that quits the app."
+  },
+  "trayTooltip": "{productName} - {status}",
+  "@trayTooltip": {
+    "description": "Tooltip of the system tray icon.",
+    "placeholders": {
+      "productName": {
+        "type": "String"
+      },
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "harnessErrorSessionNotOpened": "Could not open a Hermes session for this chat.",
+  "@harnessErrorSessionNotOpened": {
+    "description": "Shown when the Hermes runtime did not open a session."
+  },
+  "harnessErrorTurnNotAccepted": "Hermes did not accept that turn.",
+  "@harnessErrorTurnNotAccepted": {
+    "description": "Shown when the Hermes runtime refused a chat turn."
+  },
+  "harnessErrorApprovalUnreadable": "The agent asked for approval in a form this app could not read, so that action did not run.",
+  "@harnessErrorApprovalUnreadable": {
+    "description": "Shown when the runtime sent an approval request without the ids needed to answer it. Nothing was approved."
+  },
+  "harnessErrorUnknown": "The agent could not complete that request.",
+  "@harnessErrorUnknown": {
+    "description": "Shown for a harness error without a more specific code."
+  },
+  "configPageBookkeeping": "Bookkeeping",
+  "configPageBookkeepingSubtitle": "Receipts and bank CSV into reviewed drafts",
+  "bookkeepingTitle": "Bookkeeping drafts",
+  "bookkeepingLocalNote": "Everything stays on this device. Nothing is posted or sent: only drafts you confirm are exported to a CSV file you save.",
+  "bookkeepingOcrNote": "Receipt text is read on this device from images (PNG, JPG, and similar). Text recognition is not available on every platform, and PDFs cannot be read yet. Suggested categories come from keyword rules, not from a model.",
+  "bookkeepingImportReceipts": "Import receipts",
+  "bookkeepingImportBankCsv": "Import bank CSV",
+  "bookkeepingExportConfirmed": "Export confirmed ({count})",
+  "@bookkeepingExportConfirmed": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "bookkeepingChartOfAccounts": "Chart of accounts",
+  "bookkeepingEmpty": "No drafts yet. Import receipt images or a bank CSV.",
+  "bookkeepingSuggested": "Suggested",
+  "bookkeepingConfirmed": "Confirmed",
+  "bookkeepingNeedsReview": "Needs review",
+  "bookkeepingConfirm": "Confirm",
+  "bookkeepingReopen": "Reopen",
+  "bookkeepingEdit": "Edit",
+  "bookkeepingDelete": "Delete",
+  "bookkeepingFieldVendor": "Vendor or description",
+  "bookkeepingFieldDate": "Date (YYYY-MM-DD)",
+  "bookkeepingFieldTotal": "Total",
+  "bookkeepingFieldGst": "GST (TPS)",
+  "bookkeepingFieldQst": "QST (TVQ)",
+  "bookkeepingFieldCategory": "Category",
+  "bookkeepingUncategorised": "Uncategorised",
+  "bookkeepingInvalidValue": "Check the date and amounts.",
+  "bookkeepingSave": "Save",
+  "bookkeepingCancel": "Cancel",
+  "bookkeepingNeedsCategory": "Choose a category and enter a non-zero total before confirming.",
+  "bookkeepingImported": "{count} drafts added",
+  "@bookkeepingImported": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "bookkeepingSkippedPdf": "{name}: PDF text cannot be read yet, not imported.",
+  "@bookkeepingSkippedPdf": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "bookkeepingSkippedOcr": "{name}: text recognition is not available on this device, not imported.",
+  "@bookkeepingSkippedOcr": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "bookkeepingSkippedNoText": "{name}: no text found, not imported.",
+  "@bookkeepingSkippedNoText": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "bookkeepingSkippedUnsupported": "{name}: unsupported file type, not imported.",
+  "@bookkeepingSkippedUnsupported": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "bookkeepingSkippedCsv": "{name}: columns not recognised (a date, a description and an amount or debit column are needed).",
+  "@bookkeepingSkippedCsv": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "bookkeepingCsvSkipped": "{credits} deposits and {unreadable} unreadable rows skipped.",
+  "@bookkeepingCsvSkipped": {
+    "placeholders": {
+      "credits": {"type": "int"},
+      "unreadable": {"type": "int"}
+    }
+  },
+  "bookkeepingImportFailed": "Import failed: {error}",
+  "@bookkeepingImportFailed": {
+    "placeholders": {
+      "error": {"type": "String"}
+    }
+  },
+  "bookkeepingExportNone": "No confirmed drafts to export.",
+  "bookkeepingExported": "Exported {count} confirmed drafts as {filename}",
+  "@bookkeepingExported": {
+    "placeholders": {
+      "count": {"type": "int"},
+      "filename": {"type": "String"}
+    }
+  },
+  "bookkeepingExportFailed": "Export failed: {error}",
+  "@bookkeepingExportFailed": {
+    "placeholders": {
+      "error": {"type": "String"}
+    }
+  },
+  "bookkeepingAccountCode": "Code",
+  "bookkeepingAccountName": "Name",
+  "bookkeepingAccountKeywords": "Suggestion keywords (comma separated)",
+  "bookkeepingAddAccount": "Add account",
+  "bookkeepingAccountCodeTaken": "That code is already used.",
+  "deploymentProfileTitle": "Deployment profile",
+  "deploymentProfileExplanation": "Personal: optional cloud model providers follow the Cloud services and cloud model switches, as before. Sealed: the model runs on this computer or on a local machine we provide, and larger cloud inference is limited to enterprise providers under a data processing agreement. Cloud services must still be on for any cloud inference. No provider is marked as covered by such an agreement yet, so a sealed setup uses no cloud inference for now. A change applies fully after the app restarts.",
+  "deploymentProfilePersonal": "Personal",
+  "deploymentProfileSealed": "Sealed",
+  "deploymentProfileSaveFailed": "The profile could not be saved. It was not changed.",
+  "deploymentProfileConfirmTitle": "Switch to a sealed setup?",
+  "deploymentProfileConfirmBody": "A sealed setup keeps the model local and limits larger cloud inference to enterprise providers under a data processing agreement. No provider is marked as covered by such an agreement yet, so no cloud model will be offered. You can switch back to Personal at any time.",
+  "deploymentProfileConfirmCancel": "Cancel",
+  "deploymentProfileConfirmAction": "Switch to sealed",
+  "sealedLocalModelChecking": "Checking whether this computer can load a local model...",
+  "sealedLocalModelReadyTitle": "Local model: ready",
+  "sealedLocalModelReadyBody": "This computer can host a decent local model, as a sealed setup needs.",
+  "sealedLocalModelNotReadyTitle": "Local model: not ready",
+  "sealedLocalModelNotReadyBody": "This computer is below what a local model needs. A local machine we provide can host the model.",
+  "sealedLocalModelUnknownTitle": "Local model: unknown",
+  "sealedLocalModelUnknownBody": "The hardware check is not available here, so we cannot say whether this computer can host a local model. If it cannot, a local machine we provide can host the model.",
+  "codeBlockCopyTooltip": "Copy code",
+  "codeBlockCopied": "Code copied to the clipboard",
+  "conversationsTooltip": "Conversations",
+  "@conversationsTooltip": {
+    "description": "Tooltip of the discreet conversations button in the chat header."
+  },
+  "conversationsTitle": "Conversations",
+  "@conversationsTitle": {
+    "description": "Title of the conversations sheet."
+  },
+  "conversationsNew": "New conversation",
+  "@conversationsNew": {
+    "description": "Starts another conversation."
+  },
+  "conversationsMain": "Main",
+  "@conversationsMain": {
+    "description": "Badge on the main conversation."
+  },
+  "conversationsRename": "Rename",
+  "@conversationsRename": {
+    "description": "Menu entry to rename a conversation."
+  },
+  "conversationsRenameTitle": "Rename conversation",
+  "@conversationsRenameTitle": {
+    "description": "Title of the rename dialog."
+  },
+  "conversationsMoveToTrash": "Move to Trash",
+  "@conversationsMoveToTrash": {
+    "description": "Menu entry that moves a conversation to Trash."
+  },
+  "conversationsTrashSection": "Trash ({count})",
+  "@conversationsTrashSection": {
+    "description": "Heading of the Trash section. {count} is the number of conversations in it.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "conversationsTrashEmpty": "Trash is empty.",
+  "@conversationsTrashEmpty": {
+    "description": "Shown when Trash holds no conversation."
+  },
+  "conversationsRestore": "Restore",
+  "@conversationsRestore": {
+    "description": "Brings a conversation back from Trash."
+  },
+  "conversationsPurge": "Delete permanently",
+  "@conversationsPurge": {
+    "description": "Permanently deletes a conversation from Trash after approval."
+  },
+  "conversationsTrashed": "Moved to Trash on this device. The runtime keeps its own copy and has no Trash; it is only asked to end it if you delete permanently.",
+  "@conversationsTrashed": {
+    "description": "Shown after a conversation is moved to Trash."
+  },
+  "conversationsRestored": "Restored from Trash.",
+  "@conversationsRestored": {
+    "description": "Shown after a conversation is restored."
+  },
+  "conversationsBusy": "Wait for the reply to finish before switching conversations.",
+  "@conversationsBusy": {
+    "description": "Shown when switching is refused during a reply."
+  },
+  "conversationsPurgeApprovalTitle": "Delete a conversation permanently",
+  "@conversationsPurgeApprovalTitle": {
+    "description": "Title of the approval prompt for a purge."
+  },
+  "conversationsPurgeApprovalSummary": "Permanently delete \"{title}\" ({count} messages) from this device. This cannot be undone.",
+  "@conversationsPurgeApprovalSummary": {
+    "description": "Summary of the approval prompt for a purge.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "conversationsPurgedNoRuntime": "Deleted permanently from this device. No runtime copy was linked to it.",
+  "@conversationsPurgedNoRuntime": {
+    "description": "Result of a purge with no runtime session."
+  },
+  "conversationsPurgedRuntimeEnded": "Deleted permanently from this device, and the runtime ended its copy.",
+  "@conversationsPurgedRuntimeEnded": {
+    "description": "Result of a purge where the runtime ended its session."
+  },
+  "conversationsPurgedRuntimeNotReached": "Deleted permanently from this device. The runtime could not be reached, so its copy may remain there.",
+  "@conversationsPurgedRuntimeNotReached": {
+    "description": "Result of a purge where the runtime copy could not be ended."
+  },
+  "conversationsPurgeDenied": "Not deleted: the approval was denied.",
+  "@conversationsPurgeDenied": {
+    "description": "Shown when the approval was denied or timed out."
+  },
+  "conversationsPurgeUnavailable": "Not deleted: approvals are not available.",
+  "@conversationsPurgeUnavailable": {
+    "description": "Shown when no approval gate exists."
+  },
+  "conversationsPurgeNotInTrash": "Not deleted: the conversation is no longer in Trash.",
+  "@conversationsPurgeNotInTrash": {
+    "description": "Shown when a purge targets a conversation that is not in Trash."
+  },
+  "accessProfileStepTitle": "How much should {product} be allowed to do?",
+  "@accessProfileStepTitle": {
+    "placeholders": {
+      "product": {
+        "type": "String"
+      }
+    }
+  },
+  "accessProfileStepIntro": "Pick the starting point that fits you. Each profile sets the options below, and you can change any of them before you apply. Everything stays changeable later in Settings.",
+  "accessProfilePersonalTitle": "Personal",
+  "accessProfilePersonalSummary": "Local first, as the app works today. Cloud services follow your own switches. The agent cannot control your screen or change its own skills.",
+  "accessProfileBusinessTitle": "Business",
+  "accessProfileBusinessSummary": "A sealed setup for work: the model stays local and larger cloud inference is limited to providers under a data processing agreement. No screen control and no self-changes.",
+  "accessProfileRegulatedTitle": "Regulated",
+  "accessProfileRegulatedSummary": "The strictest setup: sealed, and the cloud switches are turned off. No screen control and no self-changes.",
+  "accessProfileOperatorTitle": "Operator",
+  "accessProfileOperatorSummary": "For people who want the agent to do more: screen control and self-improvement are requested, and each only turns on after you read the risks and confirm.",
+  "accessProfileCustomized": "Customized",
+  "accessProfileWhatItSets": "What this sets",
+  "accessProfileCustomizeTitle": "Customize",
+  "accessProfileApply": "Apply these settings",
+  "accessProfileApplying": "Applying…",
+  "accessSettingDeploymentProfile": "Deployment profile",
+  "accessSettingCloudOutbound": "Cloud use",
+  "accessSettingLocalModel": "Local model required",
+  "accessSettingConnectors": "Connector scopes",
+  "accessSettingScreenControl": "Screen control",
+  "accessSettingSelfImprovement": "Agent self-improvement",
+  "accessSettingApproval": "Approval of critical actions",
+  "accessSettingLayout": "Layout mode",
+  "accessSettingAudit": "Backup and audit visibility",
+  "accessSettingAttachments": "Sharing attachments with the cloud",
+  "accessValueCloudOff": "Off: Cloud services and the cloud model switch are turned off",
+  "accessValueCloudExisting": "As you set it in Cloud services (off until you turn it on)",
+  "accessValueOn": "On, after you confirm",
+  "accessValueOff": "Off",
+  "accessValueAlwaysOn": "Always on: you approve emails, payments, deletions and other critical actions",
+  "accessValueNotAvailableYet": "Not available yet. This profile does not change it.",
+  "accessValueNotAvailableHere": "Not available on this setup. It needs Hermes on this computer, so it stays off.",
+  "accessNoteLocalModel": "Sealed setups show whether this computer can run a local model in General settings. Nothing blocks use yet.",
+  "accessRiskNeedsConfirm": "Needs your confirmation. Until you confirm, nothing changes.",
+  "accessRiskConfirm": "I have read this and I allow it",
+  "accessRiskScreenTitle": "Screen control",
+  "accessRiskScreenBody": "The agent can look at your screen and operate your mouse and keyboard through Hermes. It may see anything that is open, including private messages and passwords on screen, and it can click or type for you. You can turn it off at any time.",
+  "accessRiskSelfTitle": "Agent self-improvement",
+  "accessRiskSelfBody": "The agent can create, change and delete its own skills, which are instructions and code it runs later. A mistake or a bad source could make it behave differently without you reviewing each change. You can turn it off at any time; skills already changed stay changed.",
+  "accessRiskSealedTitle": "Sealed setup",
+  "accessRiskSealedBody": "The model must run on this computer or on a local machine we provide, and larger cloud inference is limited to providers under a data processing agreement. No provider is marked as covered yet, so no cloud model is offered. You can switch back to Personal in General settings.",
+  "accessApplyTitle": "Result",
+  "accessApplyApplied": "Saved",
+  "accessApplyUnchanged": "Already set",
+  "accessApplyNotConfirmed": "Not confirmed, so not changed",
+  "accessApplyFailed": "Could not be saved or confirmed. It was not changed.",
+  "accessApplyUnavailable": "Not available, not changed",
+  "accessApplyDone": "These settings are saved. You can change any of them later in Settings.",
+  "accessApplyIncomplete": "Some settings were not changed. What is shown above is what is in effect.",
+  "selfImprovementTitle": "Agent self-improvement",
+  "selfImprovementExplanation": "Off by default. When on, the agent may create, change and delete its own skills.",
+  "selfImprovementUnavailable": "Not available on this setup. It needs Hermes on this computer, so it stays off.",
+  "selfImprovementFailed": "The change could not be saved or confirmed. It was not changed.",
+  "selfImprovementAuditFailed": "The change could not be recorded in the audit log, so it was not made.",
+  "selfImprovementConfirmAction": "Allow",
+  "selfImprovementConfirmCancel": "Cancel"
 }

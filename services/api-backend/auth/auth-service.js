@@ -9,6 +9,9 @@ import crypto from 'crypto';
 import jwksClient from 'jwks-rsa';
 import { TunnelLogger } from '../utils/logger.js';
 import { DatabaseMigratorPG } from '../database/migrate-pg.js';
+import { maskEmail, redactSensitiveText } from '../utils/mask-email.js';
+import { sanitizeSecurityEventDetails } from '../utils/security-event-details.js';
+import { purgeExpiredRecords } from '../services/retention-purge.js';
 
 // Signing keys rotate rarely; keep them long enough that normal traffic
 // never waits on a refetch.
@@ -19,6 +22,28 @@ const UNKNOWN_KID_CACHE_MAX = 1000;
 // A kid is a short opaque identifier (Cloudflare Access uses hex). Anything
 // else is rejected before it can trigger a JWKS fetch.
 const KID_PATTERN = /^[A-Za-z0-9._~+/=-]{1,128}$/;
+
+/**
+ * Cloudflare Access application tokens do not carry Auth0's `email_verified`
+ * claim. Access documents `email` as the address the identity provider
+ * already verified, and it only mints the token after that authentication.
+ * Call this only after the token has been checked (signature, issuer,
+ * audience) or for the synthetic development-bypass identity. A missing
+ * claim is then treated as verified, so a second Access login for the same
+ * address (one-time PIN, then Google) can link to the existing account.
+ * An explicit `false` still refuses that link. Do not call this on a
+ * payload that has not been validated: `resolveUserId` keeps requiring
+ * `email_verified === true`.
+ */
+export function markAccessEmailVerified(payload) {
+  if (!payload || typeof payload !== 'object') {
+    return payload;
+  }
+  if (payload.email_verified !== true && payload.email_verified !== false) {
+    payload.email_verified = true;
+  }
+  return payload;
+}
 
 function accessTeamDomain() {
   return (process.env.CF_ACCESS_TEAM_DOMAIN || '')
@@ -37,9 +62,7 @@ export class AuthService {
       ...config,
       CF_ACCESS_TEAM_DOMAIN: teamDomain,
       CF_ACCESS_AUD: process.env.CF_ACCESS_AUD || '',
-      JWKS_URI: teamDomain
-        ? `https://${teamDomain}/cdn-cgi/access/certs`
-        : '',
+      JWKS_URI: teamDomain ? `https://${teamDomain}/cdn-cgi/access/certs` : '',
       SESSION_TIMEOUT: parseInt(process.env.SESSION_TIMEOUT) || 3600000, // 1 hour
       MAX_SESSIONS_PER_USER: parseInt(process.env.MAX_SESSIONS_PER_USER) || 5,
     };
@@ -146,7 +169,7 @@ export class AuthService {
       this.startSessionCleanup();
     } catch (error) {
       this.logger.error('Failed to initialize authentication service', {
-        error: error.message,
+        error: redactSensitiveText(error.message),
       });
       throw error;
     }
@@ -279,7 +302,7 @@ export class AuthService {
     } catch (error) {
       this.logger.error('Failed to check token status', {
         userId,
-        error: error.message,
+        error: redactSensitiveText(error.message),
       });
       return false;
     }
@@ -297,6 +320,7 @@ export class AuthService {
    * Access JWTs: iss is the team host, aud is the application audience.
    */
   async validateToken(token, req = {}, preValidatedPayload = null) {
+    let resolvedUserId = null;
     try {
       let payload;
 
@@ -335,12 +359,12 @@ export class AuthService {
             token,
             this.getKey.bind(this),
             {
-            algorithms: ['RS256'],
-            issuer: this.config.CF_ACCESS_TEAM_DOMAIN
-              ? `https://${this.config.CF_ACCESS_TEAM_DOMAIN}`
-              : undefined,
-            audience: this.config.CF_ACCESS_AUD || undefined,
-          },
+              algorithms: ['RS256'],
+              issuer: this.config.CF_ACCESS_TEAM_DOMAIN
+                ? `https://${this.config.CF_ACCESS_TEAM_DOMAIN}`
+                : undefined,
+              audience: this.config.CF_ACCESS_AUD || undefined,
+            },
             (err, decodedToken) => {
               if (err) {
                 reject(err);
@@ -355,8 +379,14 @@ export class AuthService {
         this.logger.info('Token verification successful');
       }
 
+      // The payload is trusted at this point: pre-validated, development
+      // bypass, or a signature-checked Access JWT. Access omits
+      // email_verified; set it before account linking (#895).
+      markAccessEmailVerified(payload);
+
       // Reject suspended accounts before creating/updating a session (#847)
       const userId = await this.resolveUserId(payload.sub, payload);
+      resolvedUserId = userId;
       const userStatus = await this.runQuery(
         'SELECT is_suspended FROM users WHERE id = $1',
         [userId],
@@ -406,15 +436,20 @@ export class AuthService {
         session: session,
       };
     } catch (error) {
-      this.logger.warn(`Token validation failed: ${error.message}`, {
-        error: error.message,
-        ip: req.ip,
-      });
+      this.logger.warn(
+        `Token validation failed: ${redactSensitiveText(error.message)}`,
+        {
+          error: redactSensitiveText(error.message),
+          ip: req.ip,
+        },
+      );
 
       await this.logSecurityEvent('token_validation_failure', {
         error: error.message,
         ip: req.ip,
         userAgent: req.headers?.['user-agent'],
+        // Only set once the account is known, so hard delete can find the row.
+        ...(resolvedUserId ? { userId: resolvedUserId } : {}),
       });
 
       return {
@@ -431,8 +466,10 @@ export class AuthService {
   async validateTokenForWebSocket(token) {
     try {
       if (this.isDevBypassToken(token)) {
-        this.logger.info('Bypassing WebSocket token verification for dev token');
-        return {
+        this.logger.info(
+          'Bypassing WebSocket token verification for dev token',
+        );
+        return markAccessEmailVerified({
           iss: this.config.CF_ACCESS_TEAM_DOMAIN
             ? `https://${this.config.CF_ACCESS_TEAM_DOMAIN}`
             : 'cloudflare-access',
@@ -447,7 +484,7 @@ export class AuthService {
           app_metadata: { role: 'admin' },
           user_metadata: { name: 'Dev User', nickname: 'dev-user' },
           scope: 'openid profile email admin',
-        };
+        });
       }
 
       const decoded = jwt.decode(token, { complete: true });
@@ -477,6 +514,7 @@ export class AuthService {
       });
 
       this.assertAccessAudience(verified);
+      markAccessEmailVerified(verified);
       await this.assertAccountUsable(verified, token);
       this.logger.info('WebSocket token verification successful', {
         userId: verified.sub,
@@ -486,7 +524,7 @@ export class AuthService {
       return verified;
     } catch (error) {
       this.logger.warn('WebSocket token validation failed', {
-        error: error.message,
+        error: redactSensitiveText(error.message),
       });
 
       throw error;
@@ -538,14 +576,14 @@ export class AuthService {
   /**
    * Resolve internal user ID from a Cloudflare Access subject (`sub`).
    * Same email with a new Access sub (OTP then Google) maps to one user.
-   * Never overwrites users.supabase_id once set — that would orphan rows keyed
+   * Never overwrites users.access_subject once set — that would orphan rows keyed
    * by the previous subject. Additional subjects are stored in user_auth_subjects.
    */
   async resolveUserId(accessSub, userInfo = {}) {
     try {
       // 1. Primary subject column
       const existingUser = await this.runQuery(
-        'SELECT id FROM users WHERE supabase_id = $1',
+        'SELECT id FROM users WHERE access_subject = $1',
         [accessSub],
         'get',
       );
@@ -571,7 +609,7 @@ export class AuthService {
       }
       const userEmail = userInfo.email;
       const existingByEmail = await this.runQuery(
-        'SELECT id, supabase_id FROM users WHERE email = $1',
+        'SELECT id, access_subject FROM users WHERE email = $1',
         [userEmail],
         'get',
       );
@@ -582,19 +620,20 @@ export class AuthService {
         if (userInfo.email_verified !== true) {
           this.logger.warn(
             'Refusing email-based account link: email not verified',
-            { accessSub, email: userEmail },
+            { accessSub, email: maskEmail(userEmail) },
           );
-          throw new Error(
-            'Cannot link account: email not verified',
-          );
+          throw new Error('Cannot link account: email not verified');
         }
 
-        this.logger.info('Found existing user by email; linking Access subject', {
-          userId: existingByEmail.id,
-          email: userEmail,
-        });
+        this.logger.info(
+          'Found existing user by email; linking Access subject',
+          {
+            userId: existingByEmail.id,
+            email: maskEmail(userEmail),
+          },
+        );
 
-        // Keep the original supabase_id. Only refresh profile fields.
+        // Keep the original access_subject. Only refresh profile fields.
         await this.runQuery(
           `UPDATE users SET
              name = COALESCE($1, name),
@@ -618,11 +657,13 @@ export class AuthService {
         return existingByEmail.id;
       }
 
-      // 4. Create new user; first subject becomes supabase_id
-      this.logger.info('Creating new user record for Access subject', { accessSub });
+      // 4. Create new user; first subject becomes access_subject
+      this.logger.info('Creating new user record for Access subject', {
+        accessSub,
+      });
 
       const newUser = await this.runQuery(
-        `INSERT INTO users (supabase_id, email, name, nickname, picture, email_verified, locale, created_at, updated_at)
+        `INSERT INTO users (access_subject, email, name, nickname, picture, email_verified, locale, created_at, updated_at)
          VALUES ($1, $2, $3, $4, $5, $6, $7, NOW(), NOW()) RETURNING id`,
         [
           accessSub,
@@ -646,7 +687,7 @@ export class AuthService {
     } catch (error) {
       this.logger.error('Failed to resolve user ID', {
         accessSub,
-        error: error.message,
+        error: redactSensitiveText(error.message),
       });
       throw error;
     }
@@ -729,7 +770,7 @@ export class AuthService {
       return newSession;
     } catch (error) {
       this.logger.error('Failed to create/update session', {
-        error: error.message,
+        error: redactSensitiveText(error.message),
         supabaseId,
       });
       throw error;
@@ -770,7 +811,7 @@ export class AuthService {
     } catch (error) {
       this.logger.error('Failed to clean up user sessions', {
         userId,
-        error: error.message,
+        error: redactSensitiveText(error.message),
       });
     }
   }
@@ -779,19 +820,44 @@ export class AuthService {
    * Start periodic session cleanup
    */
   startSessionCleanup() {
-    setInterval(async () => {
+    setInterval(
+      async () => {
+        try {
+          await this.runQuery(
+            'DELETE FROM user_sessions WHERE expires_at < NOW()',
+            [],
+            'run',
+          );
+        } catch (error) {
+          this.logger.error('Session cleanup failed', {
+            error: redactSensitiveText(error.message),
+          });
+        }
+        await this.purgeExpiredAuditRecords();
+      },
+      15 * 60 * 1000,
+    ); // Every 15 minutes
+  }
+
+  /**
+   * Delete audit-log and security-event rows past the retention period
+   * (AUDIT_RETENTION_DAYS, default 90). Runs on the session cleanup timer
+   * against the auth database and, when it is a separate database, the main
+   * one. Only counts are logged.
+   */
+  async purgeExpiredAuditRecords() {
+    const pools = new Set(
+      [this.db?.pool, this.mainDbMigrator?.pool].filter(Boolean),
+    );
+    for (const pool of pools) {
       try {
-        await this.runQuery(
-          'DELETE FROM user_sessions WHERE expires_at < NOW()',
-          [],
-          'run',
-        );
+        await purgeExpiredRecords(pool, { logger: this.logger });
       } catch (error) {
-        this.logger.error('Session cleanup failed', {
-          error: error.message,
+        this.logger.error('Retention purge failed', {
+          error: redactSensitiveText(error.message),
         });
       }
-    }, 15 * 60 * 1000); // Every 15 minutes
+    }
   }
 
   /**
@@ -812,17 +878,22 @@ export class AuthService {
    * Log a security event
    */
   async logSecurityEvent(eventType, details) {
+    const safeDetails = sanitizeSecurityEventDetails(details);
+    const ip =
+      typeof details?.ip === 'string' && details.ip.length > 0
+        ? details.ip
+        : null;
     try {
       await this.runQuery(
         `INSERT INTO security_events (event_type, details, ip_address, created_at)
          VALUES ($1, $2::jsonb, $3, NOW())`,
-        [eventType, JSON.stringify(details), details.ip || null],
+        [eventType, JSON.stringify(safeDetails), ip],
         'run',
       );
     } catch (error) {
       this.logger.error('Failed to log security event', {
         eventType,
-        error: error.message,
+        error: redactSensitiveText(error.message),
       });
     }
   }

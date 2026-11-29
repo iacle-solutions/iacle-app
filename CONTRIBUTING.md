@@ -53,8 +53,8 @@ Do **not** hand-edit generated `*.g.dart` / `*.freezed.dart` files.
 
 Node services use ESM. Engines:
 
-- All services (`services/api-backend`, `services/streaming-proxy`, `services/sdk`, `services/tailscale-relay`, `backend/auth`): Node `>=26.0.0 <28.0.0` (CI pins Node `26` via `.nvmrc`)
-- `backend/auth`: CommonJS, no `npm run dev` (run with `node handlers.js`)
+- Node services (`services/api-backend`, `services/streaming-proxy`, `services/sdk`, `services/tailscale-relay`): Node `>=26.0.0 <28.0.0` (CI pins Node `26` via `.nvmrc`)
+- `backend/auth` is quarantined: `node handlers.js` exits non-zero and does not listen. Active auth is Cloudflare Access in `services/api-backend`
 
 ```bash
 # Root tooling
@@ -106,7 +106,7 @@ We keep it low-ceremony.
   classes. Strong mode is on (`implicit-casts`/`implicit-dynamic` are false).
 - **JS/TS**: match the surrounding `kebab-case` files; `PascalCase` classes.
 - Avoid code comments unless the code is genuinely not self-explanatory.
-- Preserve branding exactly: `Pistisai`, `OpenClaw`, `Pistisai`.
+- Preserve branding exactly: `Pistisai`, `OpenClaw`.
 
 ---
 

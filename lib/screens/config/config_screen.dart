@@ -24,6 +24,8 @@ import '../../services/connection_manager_service.dart' as runtime;
 import '../../services/settings_preference_service.dart';
 import '../../services/approval_gate_service.dart';
 import '../../services/settings_import_export_service.dart';
+import '../../services/agent_backup_service.dart';
+import '../../widgets/agent_backup_dialogs.dart';
 import '../../services/local_agent_data_portability_service.dart';
 import '../../services/theme_provider.dart';
 import '../../utils/file_download_helper.dart';
@@ -69,6 +71,12 @@ List<_SettingsPageLink> _settingsPages(AppLocalizations l10n) => [
         l10n.configPageVisionSubtitle,
         '/settings/vision',
         Icons.visibility_outlined,
+      ),
+      _SettingsPageLink(
+        l10n.configPageBookkeeping,
+        l10n.configPageBookkeepingSubtitle,
+        '/settings/bookkeeping',
+        Icons.receipt_long_outlined,
       ),
       _SettingsPageLink(
         l10n.configPageAvatar,
@@ -134,10 +142,9 @@ class _ConfigScreenState extends State<ConfigScreen>
   // Language, notifications, proxy, request/runtime timeouts, concurrency,
   // support provider, history limits, cache size, security and developer
   // switches were saved but never applied, so they are not shown until they
-  // are wired ("Controls tell the truth", AGENTS.md).
-
-  /// Read by GatewayControlService.
-  bool _autoRestart = true;
+  // are wired ("Controls tell the truth", AGENTS.md). "Auto-restart Runtime on
+  // Failure" is hidden too: only the OpenClaw CLI control read it, and no
+  // Hermes restart path exists yet (#1042).
 
   /// Stored theme code: 'system', 'light' or 'dark'. Applied through
   /// ThemeProvider, which reads the same preference key.
@@ -161,6 +168,12 @@ class _ConfigScreenState extends State<ConfigScreen>
           ? serviceLocator<LocalAgentDataPortabilityService>()
           : null;
 
+  AgentBackupService? get _agentBackupService =>
+      serviceLocator.isRegistered<AgentBackupService>()
+          ? serviceLocator<AgentBackupService>()
+          : null;
+  AgentBackupStatus? _agentBackupStatus;
+
   AppLocalizations get _l10n => AppLocalizations.of(context);
 
   /// Error raised while loading, formatted in build so the message follows
@@ -172,6 +185,7 @@ class _ConfigScreenState extends State<ConfigScreen>
     super.initState();
     _tabController = TabController(length: 4, vsync: this);
     _loadSystemInfo();
+    _loadAgentBackupStatus();
     _loadActiveBackend();
     _loadData();
   }
@@ -240,8 +254,6 @@ class _ConfigScreenState extends State<ConfigScreen>
       };
 
       _closeToTray = await _settingsService.isMinimizeToTrayEnabled();
-      final autoRestart = await _settingsService.getGatewayAutoRestart();
-      if (autoRestart != null) _autoRestart = autoRestart;
 
       if (mounted) setState(() => _isLoading = false);
     } catch (e) {
@@ -255,7 +267,6 @@ class _ConfigScreenState extends State<ConfigScreen>
     try {
       await _applyTheme(_selectedTheme);
       await _settingsService.setMinimizeToTrayEnabled(_closeToTray);
-      await _settingsService.setGatewayAutoRestart(_autoRestart);
 
       if (mounted) {
         setState(() => _isSaving = false);
@@ -535,16 +546,6 @@ class _ConfigScreenState extends State<ConfigScreen>
             ),
           ],
         ),
-        const SizedBox(height: 16),
-        CardSection(
-          title: l10n.configRequestPolicy,
-          children: [
-            _switch(l10n.configAutoRestart, _autoRestart, (v) async {
-              setState(() => _autoRestart = v);
-              await _settingsService.setGatewayAutoRestart(v);
-            }),
-          ],
-        ),
       ],
     );
   }
@@ -601,6 +602,49 @@ class _ConfigScreenState extends State<ConfigScreen>
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        CardSection(
+          title: l10n.configAgentBackup,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+              child: Text(
+                l10n.configAgentBackupSubtitle,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+              ),
+            ),
+            if (!kIsWeb)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: Text(_agentBackupStatusText(l10n)),
+              ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: _agentBackupService == null || kIsWeb
+                        ? null
+                        : _backupAgent,
+                    icon: const Icon(Icons.save_alt, size: 18),
+                    label: Text(l10n.configAgentBackupNow),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: _agentBackupService == null || kIsWeb
+                        ? null
+                        : _restoreAgent,
+                    icon: const Icon(Icons.restore, size: 18),
+                    label: Text(l10n.configAgentBackupRestore),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
         CardSection(
           title: l10n.configLocalAgentData,
           children: [
@@ -868,6 +912,149 @@ class _ConfigScreenState extends State<ConfigScreen>
         ),
       ],
     );
+  }
+
+  Future<void> _loadAgentBackupStatus() async {
+    final status = await _agentBackupService?.readStatus();
+    if (mounted) setState(() => _agentBackupStatus = status);
+  }
+
+  String _agentBackupStatusText(AppLocalizations l10n) {
+    final status = _agentBackupStatus;
+    if (status == null || status.lastResult == null) {
+      return l10n.configAgentBackupNever;
+    }
+    final ok = status.lastSuccessAt == null
+        ? ''
+        : l10n.configAgentBackupLastOk(
+            status.lastSuccessAt!.toLocal().toString().split('.').first);
+    if (!status.lastFailed) return ok;
+    final failed = l10n.configAgentBackupLastFailed(
+        status.lastResult!.replaceFirst('failed: ', ''));
+    return ok.isEmpty ? failed : '$ok\n$failed';
+  }
+
+  Future<void> _backupAgent() async {
+    final l10n = _l10n;
+    final service = _agentBackupService;
+    if (service == null) return;
+    try {
+      final content = await showAgentBackupCreateDialog(
+        context,
+        create: (passphrase) => service.createSnapshot(passphrase: passphrase),
+      );
+      if (content == null) return;
+      final filename = service.generateFilename();
+      final saveLocation = await file_selector.getSaveLocation(
+        acceptedTypeGroups: [
+          file_selector.XTypeGroup(label: 'JSON', extensions: ['json']),
+        ],
+        suggestedName: filename,
+      );
+      if (saveLocation == null) return;
+      await File(saveLocation.path).writeAsString(content);
+      await service.markBackupSaved();
+      await _loadAgentBackupStatus();
+      if (mounted) {
+        _showSnackBar(l10n.configAgentBackupSaved(filename), isError: false);
+      }
+    } catch (e) {
+      await service.markBackupFailed(e);
+      await _loadAgentBackupStatus();
+      if (mounted) {
+        _showSnackBar(l10n.configAgentBackupFailed('$e'), isError: true);
+      }
+    }
+  }
+
+  String _agentBackupPartLabel(AppLocalizations l10n, String part) =>
+      switch (part) {
+        AgentBackupParts.chat => l10n.configAgentBackupPartChat,
+        AgentBackupParts.personality => l10n.configAgentBackupPartPersonality,
+        AgentBackupParts.theme => l10n.configAgentBackupPartTheme,
+        AgentBackupParts.runtime => l10n.configAgentBackupPartRuntime,
+        _ => part,
+      };
+
+  Future<void> _restoreAgent() async {
+    final l10n = _l10n;
+    final service = _agentBackupService;
+    if (service == null) return;
+    try {
+      final file = await file_selector.openFile(
+        acceptedTypeGroups: [
+          file_selector.XTypeGroup(label: 'JSON', extensions: ['json']),
+        ],
+      );
+      if (file == null) return;
+      final content = await file.readAsString();
+      final legacy = AgentBackupService.isLegacyPlain(content);
+      // Validates format, version and checksum (and decrypts) before
+      // anything is confirmed. A wrong passphrase writes nothing.
+      AgentBackupOpened? opened;
+      if (legacy) {
+        opened = await service.open(content);
+      } else {
+        if (!mounted) return;
+        opened = await showAgentBackupUnlockDialog(
+          context,
+          open: (passphrase) => service.open(content, passphrase: passphrase),
+        );
+      }
+      if (opened == null || !mounted) return;
+      final manifest = opened.manifest;
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(legacy
+              ? l10n.configAgentBackupLegacyTitle
+              : l10n.configAgentBackupRestoreTitle),
+          content: Text(
+            '${legacy ? '${l10n.configAgentBackupLegacyWarning}\n\n' : ''}'
+            '${l10n.configAgentBackupRestoreConfirm(manifest.createdAt.toLocal().toString().split('.').first, manifest.totalRows)}'
+            '${manifest.includesAuditHistory ? '' : '\n\n${l10n.configAgentBackupNoAuditHistory}'}',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(l10n.commonCancel),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(legacy
+                  ? l10n.configAgentBackupLegacyAction
+                  : l10n.configAgentBackupRestoreAction),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true) return;
+      await service.restoreOpened(opened,
+          confirmed: true, acceptUnencrypted: legacy);
+      // The data is on disk; now make the running app show it.
+      final refresh = await service.refreshRunningApp();
+      if (!mounted) return;
+      if (refresh.failed.isNotEmpty) {
+        final parts = refresh.failed.keys
+            .map((part) => _agentBackupPartLabel(l10n, part))
+            .join(', ');
+        final chatNote = refresh.failed.containsKey(AgentBackupParts.chat)
+            ? ' ${l10n.configAgentBackupChatNotSaved}'
+            : '';
+        _showSnackBar(
+            '${l10n.configAgentBackupRestoredPartial(parts)}$chatNote',
+            isError: true);
+      } else if (refresh.reloaded.isEmpty) {
+        _showSnackBar(l10n.configAgentBackupRestoredRestart, isError: false);
+      } else {
+        _showSnackBar(l10n.configAgentBackupRestored, isError: false);
+      }
+      await _loadActiveBackend();
+    } catch (e) {
+      if (mounted) {
+        _showSnackBar(l10n.configAgentBackupRestoreFailed('$e'), isError: true);
+      }
+    }
   }
 
   Future<void> _exportLocalAgentData() async {

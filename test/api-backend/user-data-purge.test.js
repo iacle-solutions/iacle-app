@@ -10,6 +10,7 @@ import { readFileSync, readdirSync } from "fs";
 import {
   USER_DATA_DELETE_TABLES,
   USER_DATA_PSEUDONYMIZE_TABLES,
+  collectUserIdentifiers,
   purgeUserData,
 } from "../../services/api-backend/services/user-data-purge.js";
 import { bulkOperationsService } from "../../services/api-backend/services/bulk-operations-service.js";
@@ -20,6 +21,7 @@ const DB_DIR = path.join(__dirname, "../../services/api-backend/database");
 const USER_ID = "11111111-2222-3333-4444-555555555555";
 const SUBJECT = "auth-subject-abc";
 const SECOND_SUBJECT = "auth-subject-def";
+const PRIMARY_ONLY_SUBJECT = "auth-subject-primary-only";
 
 /** Tables referencing users through a cascading foreign key, or the users table itself. */
 function tablesNeedingExplicitPurge() {
@@ -53,7 +55,16 @@ function tablesNeedingExplicitPurge() {
   return tables;
 }
 
-function makeClient({ missing = [] } = {}) {
+function makeClient({
+  missing = [],
+  userRow = {
+    id: USER_ID,
+    jwt_id: null,
+    access_subject: SUBJECT,
+    legacy_access_subject: null,
+    email: "user@example.com",
+  },
+} = {}) {
   const calls = [];
   const client = {
     calls,
@@ -63,7 +74,7 @@ function makeClient({ missing = [] } = {}) {
         return { rows: [{ exists: !missing.includes(params[0]) }] };
       }
       if (/FROM users u/.test(sql)) {
-        return { rows: [{ id: USER_ID, jwt_id: null, supabase_id: SUBJECT }] };
+        return { rows: [userRow] };
       }
       if (/FROM user_auth_subjects/.test(sql)) {
         return { rows: [{ subject: SUBJECT }, { subject: SECOND_SUBJECT }] };
@@ -77,6 +88,46 @@ function makeClient({ missing = [] } = {}) {
   };
   return client;
 }
+
+describe("collectUserIdentifiers (#1058 access_subject rename)", () => {
+  it("reads the primary subject from users.access_subject", async () => {
+    const client = makeClient({
+      userRow: {
+        id: USER_ID,
+        jwt_id: null,
+        access_subject: PRIMARY_ONLY_SUBJECT,
+        legacy_access_subject: null,
+        email: "user@example.com",
+      },
+    });
+    const { identifiers } = await collectUserIdentifiers(client, USER_ID);
+
+    expect(identifiers).toContain(PRIMARY_ONLY_SUBJECT);
+    const usersQuery = client.calls.find((c) => /FROM users u/.test(c.sql));
+    expect(usersQuery.sql).toContain(
+      "to_jsonb(u)->>'access_subject' AS access_subject",
+    );
+  });
+
+  it("still reads the pre-029 supabase_id column so a purge stays complete", async () => {
+    const client = makeClient({
+      userRow: {
+        id: USER_ID,
+        jwt_id: null,
+        access_subject: null,
+        legacy_access_subject: PRIMARY_ONLY_SUBJECT,
+        email: "user@example.com",
+      },
+    });
+    const { identifiers } = await collectUserIdentifiers(client, USER_ID);
+
+    expect(identifiers).toContain(PRIMARY_ONLY_SUBJECT);
+    const usersQuery = client.calls.find((c) => /FROM users u/.test(c.sql));
+    expect(usersQuery.sql).toContain(
+      "to_jsonb(u)->>'supabase_id' AS legacy_access_subject",
+    );
+  });
+});
 
 describe("purgeUserData", () => {
   it("covers every table with a user_id column that does not cascade from users", () => {
@@ -141,6 +192,28 @@ describe("purgeUserData", () => {
       );
       expect(call.params[0]).toEqual(summary.identifiers);
     }
+
+    // security_events has no user_id column. Rows are found by identifiers
+    // and email addresses stored in details, then the personal fields are cleared.
+    const securityEvents = client.calls.find((c) =>
+      c.sql.startsWith("UPDATE security_events "),
+    );
+    expect(securityEvents).toBeDefined();
+    expect(securityEvents.sql).toMatch(/ip_address = NULL/);
+    expect(securityEvents.sql).toMatch(/details = '\{\}'::jsonb/);
+    expect(securityEvents.sql).toContain("details->>'userId'");
+    expect(securityEvents.sql).toContain("details->>'user_id'");
+    expect(securityEvents.sql).toContain("details->>'accessSub'");
+    expect(securityEvents.sql).toContain("details->>'subject'");
+    expect(securityEvents.sql).toContain("details->>'sub'");
+    expect(securityEvents.sql).toContain("details->>'email'");
+    expect(securityEvents.sql).toContain("lower(addr.value)");
+    expect(securityEvents.sql).not.toContain("strpos");
+    expect(securityEvents.sql).not.toContain(USER_ID);
+    expect(securityEvents.sql).not.toContain("user@example.com");
+    expect(securityEvents.params[0]).toEqual(summary.identifiers);
+    expect(securityEvents.params[1]).toEqual(["user@example.com"]);
+    expect(summary.pseudonymized.security_events).toBe(1);
   });
 
   it("skips optional tables that do not exist", async () => {
@@ -158,6 +231,15 @@ describe("purgeUserData", () => {
     ).toBe(false);
     expect(
       client.calls.some((c) => c.sql.startsWith("UPDATE auth_audit_logs")),
+    ).toBe(false);
+  });
+
+  it("skips security_events when the table is absent", async () => {
+    const client = makeClient({ missing: ["security_events"] });
+    const summary = await purgeUserData(client, USER_ID);
+    expect(summary.skipped).toContain("security_events");
+    expect(
+      client.calls.some((c) => c.sql.startsWith("UPDATE security_events")),
     ).toBe(false);
   });
 });
@@ -212,7 +294,7 @@ describe("bulk hard delete", () => {
     expect(audit.params[5]).toBeNull();
   });
 
-  it("keeps soft delete as the default and does not purge", async () => {
+  it("hard deletes by default when softDelete is not sent", async () => {
     const client = makeClient();
     const pool = { connect: async () => client };
     const operation = {
@@ -227,6 +309,63 @@ describe("bulk hard delete", () => {
       operation,
       [USER_ID],
       {},
+      "admin-1",
+      "super_admin",
+      pool,
+    );
+
+    const sqls = client.calls.map((c) => c.sql);
+    expect(sqls.some((s) => s.startsWith("DELETE FROM users"))).toBe(true);
+    expect(sqls.some((s) => s.startsWith("DELETE FROM conversations"))).toBe(
+      true,
+    );
+    expect(sqls.some((s) => s.includes("deleted_at"))).toBe(false);
+    const audit = client.calls.find((c) =>
+      c.sql.startsWith("INSERT INTO admin_audit_logs"),
+    );
+    expect(audit.params[5]).toBeNull();
+  });
+
+  it.each([["true"], [1], [null], ["yes"]])(
+    "treats softDelete=%p as hard delete (only boolean true opts in)",
+    async (value) => {
+      const client = makeClient();
+      const pool = { connect: async () => client };
+      await bulkOperationsService._executeDelete(
+        {
+          id: "op-3",
+          type: "delete",
+          successCount: 0,
+          failureCount: 0,
+          processedUsers: 0,
+        },
+        [USER_ID],
+        { softDelete: value },
+        "admin-1",
+        "super_admin",
+        pool,
+      );
+      const sqls = client.calls.map((c) => c.sql);
+      expect(sqls.some((s) => s.startsWith("DELETE FROM users"))).toBe(true);
+      expect(sqls.some((s) => s.includes("deleted_at"))).toBe(false);
+    },
+  );
+
+  it("soft deletes only with an explicit softDelete: true and does not purge", async () => {
+    const client = makeClient();
+    const pool = { connect: async () => client };
+    const operation = {
+      id: "op-4",
+      type: "delete",
+      successCount: 0,
+      failureCount: 0,
+      processedUsers: 0,
+    };
+
+    await bulkOperationsService._executeDelete(
+      operation,
+      [USER_ID],
+      { softDelete: true },
       "admin-1",
       "super_admin",
       pool,

@@ -11,14 +11,20 @@ flutter test \
   test/config/ \
   test/services/onboarding/mobile_connection_service_test.dart \
   test/screens/onboarding/mobile_connection_screen_test.dart \
+  test/screens/onboarding/local_model_capability_card_test.dart \
+  test/screens/onboarding/connection_test_step_hermes_default_test.dart \
+  test/services/hardware/ \
   test/screens/ui_gaps_860_861_test.dart \
   test/models/ \
+  test/services/bookkeeping/ \
   test/utils/ \
   test/helpers/ \
   test/services/local_conversation_storage_test.dart \
   test/services/conversation_storage_cloud_consent_test.dart \
   test/services/settings_hermes_api_key_storage_test.dart \
   test/services/streaming_chat_error_test.dart \
+  test/services/remote_hub_access_settings_test.dart \
+  test/services/chat_local_first_sync_test.dart \
   test/services/session_token_secure_storage_test.dart \
   test/services/hermes_gateway_only_transport_test.dart \
   test/services/onboarding/setup_wizard_service_test.dart \
@@ -31,20 +37,40 @@ flutter test \
   test/services/providers/hermes_adapter_test.dart \
   test/services/provider_discovery_service_test.dart \
   test/services/local_agent_data_portability_service_test.dart \
+  test/services/agent_backup_service_test.dart \
+  test/services/knowledge/ \
+  test/services/agent_backup_restore_refresh_test.dart \
+  test/widgets/agent_backup_dialogs_test.dart \
+  test/screens/config/agent_backup_restore_wiring_test.dart \
   test/services/local_data_wipe_files_test.dart \
   test/services/avatar/markdown_sync_service_test.dart \
   test/services/approval_gate_service_test.dart \
+  test/services/gui_automation_service_test.dart \
   test/services/router_conscience_approval_integrity_test.dart \
   test/services/conscience_storage_service_test.dart \
   test/widgets/approval/ \
   test/widgets/common/refreshable_screen_test.dart \
   test/widgets/management_screens_test.dart \
   test/widgets/navigation/popout_button_test.dart \
+  test/widgets/navigation/app_navigation_shell_l10n_test.dart \
   test/screens/usage_screen_test.dart \
   test/screens/skills_screen_test.dart \
+  test/connectors/ \
+  test/screens/connectors/ \
   test/screens/nodes_screen_test.dart \
   test/services/subagent_registry_service_test.dart \
   test/services/cloud_zero_egress_test.dart \
+  test/services/cloud_connector_tailscale_address_test.dart \
+  test/widgets/settings/cloud_services_tile_test.dart \
+  test/services/deployment_profile_test.dart \
+  test/services/router_server_test.dart \
+  test/services/cloud_outbound_policy_test.dart \
+  test/widgets/settings/deployment_profile_tile_test.dart \
+  test/widgets/settings/self_improvement_tile_test.dart \
+  test/screens/onboarding/access_profile_step_test.dart \
+  test/services/access_profiles/access_profile_test.dart \
+  test/services/self_improvement_consent_service_test.dart \
+  test/widgets/settings/account_deletion_tile_test.dart \
   test/services/avatar/avatar_progress_test.dart \
   test/services/avatar/avatar_appearance_test.dart \
   test/services/avatar/avatar_personality_publish_test.dart \
@@ -57,14 +83,21 @@ flutter test \
   test/services/log_buffer_service_consent_test.dart \
   test/screens/settings/connection_settings_rerun_wizard_test.dart \
   test/services/agent_action_audit_service_test.dart \
-  test/services/openclaw_manager/ \
+  test/services/agent_lifecycle_hermes_test.dart \
+  test/screens/dashboard/agent_detail_controls_test.dart \
+  test/services/avatar/avatar_markdown_path_test.dart \
   test/services/desktop_control/ \
   test/services/agent_runtime/runtime_status_snapshot_test.dart \
+  test/services/agent_session/ \
+  test/services/conversation_trash_test.dart \
+  test/widgets/chat/ \
+  test/components/message_input_stop_test.dart \
   test/screens/instances/instances_screen_test.dart \
   test/screens/admin/ \
   test/services/admin_center_dns_validation_test.dart \
   test/screens/settings/daemon_settings_honest_test.dart \
   test/screens/settings/vision_settings_honest_test.dart \
+  test/screens/settings/bookkeeping_screen_test.dart \
   test/screens/avatar/avatar_settings_honest_test.dart \
   test/screens/desktop/file_paste_test.dart \
   test/services/vision/ocr_engine_service_test.dart \
@@ -72,6 +105,7 @@ flutter test \
   test/widgets/overview_screen_test.dart \
   test/widgets/logout_token_clearing_timing_test.dart \
   test/widgets/voice/ \
+  test/widgets/message_content_code_block_test.dart \
   test/integration/navigation_test.dart \
   test/integration/settings_integration_test.dart \
   test/integration/evolution_flow_test.dart \

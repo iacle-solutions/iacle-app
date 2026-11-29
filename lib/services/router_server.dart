@@ -13,10 +13,13 @@ import 'avatar/personality_engine.dart';
 import 'avatar/evolution_tracker.dart';
 import 'conscience_storage_service.dart';
 import 'cloud_outbound_policy.dart';
+import 'deployment_profile.dart';
 import 'voice/cloud_tts_service.dart';
 import 'package:pistisai/brand/brand.dart';
 import 'package:pistisai/config/app_config.dart';
 import 'package:pistisai/models/avatar/personality_models.dart';
+import 'package:pistisai/services/agent_session/channel_store.dart';
+import 'package:pistisai/services/agent_session/hub_channel_view.dart';
 import 'package:http/http.dart' as http;
 
 /// Async gate for optional outbound cloud features. Fail closed when null.
@@ -49,6 +52,11 @@ class RouterServer {
   /// When false, Zhipu / Moonshot / Gemini calls are refused even if registered.
   final CloudConsentChecker? cloudLlmAllowed;
 
+  /// Current deployment profile, read per request. Under sealed, cloud LLM
+  /// providers outside `CloudOutboundPolicy.dpaBackedProviders` are refused.
+  /// Null reads as personal.
+  final Future<DeploymentProfile> Function()? deploymentProfile;
+
   /// When false, Microsoft online speech synthesis is refused.
   final CloudConsentChecker? microsoftSpeechAllowed;
 
@@ -64,6 +72,11 @@ class RouterServer {
   /// Co-resident Hermes gateway. Only the primary hub dials this;
   /// remote clients must use this router instead.
   final String hermesBaseUrl;
+  final String? hermesApiKey;
+
+  /// Hub channel store other devices read. Null until the desktop app wires
+  /// the local database. Never a Hermes transcript.
+  final ChannelStore? channelStore;
 
   HttpServer? _server;
 
@@ -83,10 +96,13 @@ class RouterServer {
     this.conscienceStorage,
     this.ttsService,
     this.cloudLlmAllowed,
+    this.deploymentProfile,
     this.microsoftSpeechAllowed,
     String? authSecret,
     this.allowRemoteAccess = false,
     String? hermesBaseUrl,
+    this.hermesApiKey,
+    this.channelStore,
   })  : authSecret = _resolveAuthSecret(
           allowRemoteAccess: allowRemoteAccess,
           provided: authSecret,
@@ -102,10 +118,48 @@ class RouterServer {
     return _generateAuthSecret();
   }
 
+  /// Remote access is only safe when the stable token is known. A transient
+  /// keystore failure must not let the router mint a different in-memory
+  /// secret while Settings still displays the stored one (#981).
+  static bool shouldAllowRemoteAccess({
+    required bool enabled,
+    required String? token,
+  }) =>
+      enabled && token != null && token.isNotEmpty;
+
+  /// Generate a URL-safe bearer token. Used by the opt-in remote hub setting
+  /// so the token is stable across restarts instead of being regenerated on
+  /// every bind (#861).
+  static String generateAuthSecret() => _generateAuthSecret();
+
   static String _generateAuthSecret() {
     final rnd = Random.secure();
     final bytes = List<int>.generate(32, (_) => rnd.nextInt(256));
     return base64Url.encode(bytes).replaceAll('=', '');
+  }
+
+  /// Headers for the co-resident Hermes proxy (#981).
+  ///
+  /// The caller's hub token authenticates against *this* router and must
+  /// never be forwarded to Hermes, which uses its own API_SERVER_KEY.
+  static Map<String, String> proxyHeaders(
+    Map<String, String> incoming, {
+    String? hermesApiKey,
+  }) {
+    final headers = <String, String>{};
+    incoming.forEach((name, value) {
+      final lower = name.toLowerCase();
+      if (lower == 'host' ||
+          lower == 'content-length' ||
+          lower == 'authorization') {
+        return;
+      }
+      headers[name] = value;
+    });
+    if (hermesApiKey != null && hermesApiKey.isNotEmpty) {
+      headers['authorization'] = 'Bearer $hermesApiKey';
+    }
+    return headers;
   }
 
   /// Logs exception details locally; returns a response with no path/leak text.
@@ -139,6 +193,12 @@ class RouterServer {
 
     // GET /api/pistisai/hub — mobile clients discover the primary desktop hub.
     router.get(AppConfig.hubPath, _handleHub);
+
+    // Hub-owned channels for other devices (#1067). These are not proxied
+    // to Hermes: the desktop app is the hub, and the channel store is local.
+    router.get('/api/channels', _handleListChannels);
+    router.get('/api/channels/<channelId>/messages', _handleChannelMessages);
+    router.get('/api/channels/<channelId>', _handleChannel);
 
     // Hermes chat/session APIs for non-primary clients (proxied to local Hermes).
     router.post('/api/pistisai/messages', _proxyHermes);
@@ -372,6 +432,77 @@ class RouterServer {
     };
   }
 
+  Response _channelStoreMissing() {
+    return Response(
+      503,
+      body: jsonEncode({'error': 'Channel store is not available'}),
+      headers: {'Content-Type': 'application/json'},
+    );
+  }
+
+  Future<Response> _handleListChannels(Request request) async {
+    final store = channelStore;
+    if (store == null) return _channelStoreMissing();
+    try {
+      final channels = await store.loadAll();
+      return Response.ok(
+        hubChannelListBody(channels),
+        headers: {'Content-Type': 'application/json'},
+      );
+    } catch (e) {
+      return _safeErrorResponse(e, statusCode: 500, asJson: true);
+    }
+  }
+
+  Future<Response> _handleChannel(Request request, String channelId) async {
+    final store = channelStore;
+    if (store == null) return _channelStoreMissing();
+    try {
+      final channels = await store.loadAll();
+      for (final conversation in channels) {
+        if (conversation.channelId == channelId) {
+          return Response.ok(
+            jsonEncode(hubChannelDetail(conversation)),
+            headers: {'Content-Type': 'application/json'},
+          );
+        }
+      }
+      return Response.notFound(
+        jsonEncode({'error': 'Channel not found'}),
+        headers: {'Content-Type': 'application/json'},
+      );
+    } catch (e) {
+      return _safeErrorResponse(e, statusCode: 500, asJson: true);
+    }
+  }
+
+  Future<Response> _handleChannelMessages(
+    Request request,
+    String channelId,
+  ) async {
+    final store = channelStore;
+    if (store == null) return _channelStoreMissing();
+    try {
+      final channels = await store.loadAll();
+      for (final conversation in channels) {
+        if (conversation.channelId == channelId) {
+          return Response.ok(
+            jsonEncode(<String, Object?>{
+              'messages': hubChannelDetail(conversation)['messages'],
+            }),
+            headers: {'Content-Type': 'application/json'},
+          );
+        }
+      }
+      return Response.notFound(
+        jsonEncode({'error': 'Channel not found'}),
+        headers: {'Content-Type': 'application/json'},
+      );
+    } catch (e) {
+      return _safeErrorResponse(e, statusCode: 500, asJson: true);
+    }
+  }
+
   Response _handleHub(Request request) {
     final routerPort = _server?.port ?? port;
     return Response.ok(
@@ -407,12 +538,10 @@ class RouterServer {
       },
     );
 
-    final headers = <String, String>{};
-    request.headers.forEach((name, value) {
-      final lower = name.toLowerCase();
-      if (lower == 'host' || lower == 'content-length') return;
-      headers[name] = value;
-    });
+    final headers = proxyHeaders(
+      request.headers,
+      hermesApiKey: hermesApiKey
+    );
 
     try {
       final streamed = http.StreamedRequest(request.method, target);
@@ -480,9 +609,14 @@ class RouterServer {
 
       final requestedModel = completionRequest.model;
 
-      // 1. Get best available model
-      final actualModel =
-          await rateLimitManager.getAvailableModel(requestedModel);
+      // 1. Get best available model. Cloud fallbacks require the same
+      // consent the provider call checks below.
+      final allowCloudModels =
+          cloudLlmAllowed == null ? false : await cloudLlmAllowed!();
+      final actualModel = await rateLimitManager.getAvailableModel(
+        requestedModel,
+        allowCloudModels: allowCloudModels,
+      );
       final config = ModelRegistry.get(actualModel);
       final provider = providers[config.provider];
 
@@ -504,9 +638,7 @@ class RouterServer {
       }
 
       if (CloudOutboundPolicy.isCloudLlmProvider(config.provider)) {
-        final allowed =
-            cloudLlmAllowed == null ? false : await cloudLlmAllowed!();
-        if (!allowed) {
+        if (!allowCloudModels) {
           return Response.forbidden(
             jsonEncode({
               'error': {
@@ -522,6 +654,25 @@ class RouterServer {
             headers: {'Content-Type': 'application/json'},
           );
         }
+      }
+
+      if (CloudOutboundPolicy.isCloudLlmProvider(config.provider) &&
+          deploymentProfile != null &&
+          await deploymentProfile!() == DeploymentProfile.sealed &&
+          !CloudOutboundPolicy.isDpaBacked(config.provider)) {
+        return Response.forbidden(
+          jsonEncode({
+            'error': {
+              'message': 'This setup is sealed: cloud inference is limited '
+                  'to providers under a data processing agreement, and '
+                  '${config.provider} is not one of them.',
+              'type': 'permission_error',
+              'param': 'model',
+              'code': 'sealed_profile_provider_not_allowed',
+            },
+          }),
+          headers: {'Content-Type': 'application/json'},
+        );
       }
 
       // 2. Start request tracking

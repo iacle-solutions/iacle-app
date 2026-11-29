@@ -1,13 +1,15 @@
 import 'dart:async';
-import 'dart:io' show Platform, Directory;
+import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
 
 import 'package:pistisai/config/app_config.dart';
 
+import 'package:pistisai/services/account_deletion_service.dart';
 import 'package:pistisai/services/admin_data_flush_service.dart';
 import 'package:pistisai/services/admin_service.dart';
+import 'package:pistisai/services/agent_backup_reload.dart';
 import 'package:pistisai/services/app_initialization_service.dart';
 import 'package:pistisai/services/auth_service.dart';
 import 'package:pistisai/services/session_storage_service.dart';
@@ -18,6 +20,7 @@ import 'package:pistisai/auth/providers/cloudflare_access_auth_provider.dart';
 import 'package:pistisai/services/desktop_client_detection_service.dart';
 import 'package:pistisai/services/enhanced_user_tier_service.dart';
 import 'package:pistisai/services/provider_discovery_service.dart';
+import 'package:pistisai/services/hardware/hardware_capability_service.dart';
 import 'package:pistisai/services/streaming_chat_service.dart';
 import 'package:pistisai/services/streaming_proxy_service.dart';
 import 'package:pistisai/services/tunnel_service.dart';
@@ -28,11 +31,15 @@ import 'package:pistisai/services/web_download_prompt_service.dart'
     if (dart.library.io) 'package:pistisai/services/web_download_prompt_service_stub.dart';
 import 'package:pistisai/services/settings_preference_service.dart';
 import 'package:pistisai/services/settings_import_export_service.dart';
+import 'package:pistisai/services/agent_backup_service.dart';
 import 'package:pistisai/services/local_agent_data_portability_service.dart';
+import 'package:pistisai/services/knowledge/knowledge_base_service.dart';
 import 'package:pistisai/services/local_conversation_storage.dart';
+import 'package:pistisai/services/agent_session/drift_channel_store.dart';
 import 'package:pistisai/models/conversation.dart' as models;
 import 'package:pistisai/services/provider_configuration_manager.dart';
 import 'package:pistisai/services/admin_center_service.dart';
+import 'package:pistisai/services/backup_status_service.dart';
 import 'package:pistisai/services/theme_provider.dart';
 import 'package:pistisai/services/platform_detection_service.dart';
 import 'package:pistisai/services/platform_adapter.dart';
@@ -57,14 +64,13 @@ import 'package:pistisai/services/desktop_control/clipboard_service.dart';
 import 'package:pistisai/services/setup_status_service.dart';
 import 'package:pistisai/services/onboarding/setup_wizard_service.dart';
 import 'package:pistisai/services/onboarding/mobile_connection_service.dart';
-import 'package:pistisai/services/openclaw_manager/gateway_control_service.dart';
 import 'package:pistisai/services/avatar/personality_engine.dart';
 import 'package:pistisai/services/avatar/avatar_appearance.dart';
 import 'package:pistisai/services/avatar/evolution_tracker.dart';
 import 'package:pistisai/services/avatar/avatar_state_service.dart';
+import 'package:pistisai/services/avatar/avatar_markdown_path.dart';
 import 'package:pistisai/services/avatar/markdown_sync_service.dart';
 import 'package:pistisai/services/app_temp_files.dart';
-import 'package:pistisai/utils/owner_only_directory.dart';
 import 'package:pistisai/services/avatar/memory_service.dart';
 import 'package:pistisai/services/agent_action_audit_service.dart';
 import 'package:pistisai/services/conscience_storage_service.dart';
@@ -94,8 +100,9 @@ bool _coreServicesRegistered = false;
 bool _authenticatedServicesRegistered = false;
 bool _isRegisteringAuthenticatedServices = false;
 
-/// Determines the OpenClaw skills directory path for the current platform.
-/// Checks common locations and creates the directory if it doesn't exist.
+/// Folder for the avatar Markdown files on the current platform.
+/// Resolving it never creates an OpenClaw folder (#1042); see
+/// [resolveAvatarMarkdownPath].
 String _getOpenClawSkillsPath() {
   if (kIsWeb) {
     // Web has no dart:io environment variables or writable local filesystem.
@@ -108,34 +115,26 @@ String _getOpenClawSkillsPath() {
   } catch (e) {
     AppConfig.verboseLog('[ServiceLocator] Failed to read home directory: $e');
   }
+  return resolveAvatarMarkdownPath(home);
+}
 
-  // Check common locations for OpenClaw skills directory
-  if (home == null) {
-    // Fallback to an owner-only folder inside temp, never temp itself, so
-    // clearing the avatar Markdown cannot touch other programs' files and
-    // other local users cannot read it. A pre-created or symlinked folder is
-    // refused in favour of a fresh private temp folder.
-    final fallback = '${Directory.systemTemp.path}/pistisai-skill';
-    if (ensureOwnerOnlyDirectorySync(fallback)) return fallback;
-    return Directory.systemTemp.createTempSync('pistisai-skill-').path;
-  }
-
-  final possiblePaths = [
-    '$home/.openclaw/skills/pistisai',
-    '$home/.config/openclaw/skills/pistisai',
-    '$home/AppData/Roaming/openclaw/skills/pistisai', // Windows
-  ];
-
-  for (final path in possiblePaths) {
-    if (Directory(path).existsSync()) {
-      return path;
-    }
-  }
-
-  // Create default path if it doesn't exist
-  final defaultPath = '$home/.openclaw/skills/pistisai';
-  Directory(defaultPath).createSync(recursive: true);
-  return defaultPath;
+/// Registers the local-model hardware check (#1077) as one lazy singleton,
+/// so onboarding and later setup logic share its cached answer. It needs no
+/// authentication and makes no cloud call: it reads this computer's hardware
+/// and scans loopback for Ollama / LM Studio through the registered
+/// [ProviderDiscoveryService], when there is one. Safe to call twice.
+void registerHardwareCapabilityService() {
+  if (serviceLocator.isRegistered<HardwareCapabilityService>()) return;
+  serviceLocator.registerLazySingleton<HardwareCapabilityService>(() {
+    final discovery = serviceLocator.isRegistered<ProviderDiscoveryService>()
+        ? serviceLocator.get<ProviderDiscoveryService>()
+        : null;
+    return HardwareCapabilityService(
+      scanLocalProviders: discovery == null
+          ? null
+          : HardwareCapabilityService.scanWithDiscovery(discovery),
+    );
+  });
 }
 
 /// Registers core services that are needed before authentication.
@@ -272,9 +271,12 @@ Future<void> setupCoreServices() async {
       const geminiKey = String.fromEnvironment('GEMINI_API_KEY');
       const kimiKey = String.fromEnvironment('KIMI_API_KEY');
       final cloudLlmConsent =
-          await settingsPreferenceService.isCloudLlmProvidersEnabled();
+          await settingsPreferenceService.isCloudModelApiAllowed();
+      final deploymentProfile =
+          await settingsPreferenceService.getDeploymentProfile();
       final cloudKeys = CloudOutboundPolicy.selectCloudProviders(
         consentGranted: cloudLlmConsent,
+        profile: deploymentProfile,
         glmKey: glmKey,
         geminiKey: geminiKey,
         kimiKey: kimiKey,
@@ -287,6 +289,24 @@ Future<void> setupCoreServices() async {
         if (cloudKeys.containsKey('moonshot'))
           'moonshot': MoonshotAdapter(apiKey: cloudKeys['moonshot']!),
       };
+      // Remote hub access is opt-in (#861, #805). The build-time flag stays
+      // for custom builds; normal desktop users get a visible setting. Both
+      // paths are token-protected by RouterServer; a toggle needs a restart
+      // because the router binds at service setup.
+      final remoteHubAccessEnabled =
+          const bool.fromEnvironment('ROUTER_ALLOW_REMOTE_ACCESS') ||
+              await settingsPreferenceService.isRemoteHubAccessEnabled();
+      String? remoteHubToken;
+      if (remoteHubAccessEnabled) {
+        remoteHubToken = await settingsPreferenceService.ensureRemoteHubToken(
+          generate: RouterServer.generateAuthSecret,
+        );
+      }
+      // Discover the local gateway key before building the router: the hub
+      // proxy must send Hermes its own API_SERVER_KEY, never the caller's
+      // remote-access token (#981).
+      final hermesUrl = await settingsPreferenceService.getHermesUrl();
+      final hermesApiKey = await settingsPreferenceService.getHermesApiKey();
       final routerServer = RouterServer(
         rateLimitManager: rateLimitManager,
         providers: cloudProviders,
@@ -297,22 +317,28 @@ Future<void> setupCoreServices() async {
         ttsService: kIsWeb
             ? null
             : CloudTtsService(
-                isAllowed: settingsPreferenceService.isMicrosoftSpeechEnabled,
+                isAllowed: settingsPreferenceService
+                    .isMicrosoftSpeechOutboundAllowed,
               ),
-        cloudLlmAllowed: settingsPreferenceService.isCloudLlmProvidersEnabled,
+        cloudLlmAllowed: settingsPreferenceService.isCloudModelApiAllowed,
+        deploymentProfile: settingsPreferenceService.getDeploymentProfile,
         microsoftSpeechAllowed:
-            settingsPreferenceService.isMicrosoftSpeechEnabled,
+            settingsPreferenceService.isMicrosoftSpeechOutboundAllowed,
         // Remote access (LAN/Tailscale mobile) is opt-in; default is loopback (#645).
-        // When true, RouterServer generates an authSecret that gates private paths (#804).
-        allowRemoteAccess:
-            const bool.fromEnvironment('ROUTER_ALLOW_REMOTE_ACCESS'),
+        // RouterServer generates an authSecret when the setting is on (#804).
+        // If the keystore could not be read, fail closed: no remote bind and
+        // no in-memory secret that disagrees with Settings (#981).
+        allowRemoteAccess: RouterServer.shouldAllowRemoteAccess(
+          enabled: remoteHubAccessEnabled,
+          token: remoteHubToken,
+        ),
+        authSecret: remoteHubToken,
+        hermesApiKey: hermesApiKey,
+        channelStore: DriftChannelStore(localBrain),
       );
       serviceLocator.registerSingleton<RouterServer>(routerServer);
 
       // Hermes streaming service for direct Hermes API integration.
-      // Discover the local gateway key so desktop chat/voice are authenticated.
-      final hermesUrl = await settingsPreferenceService.getHermesUrl();
-      final hermesApiKey = await settingsPreferenceService.getHermesApiKey();
       final hermesStreamingService = HermesStreamingService(
         baseUrl: (hermesUrl != null && hermesUrl.isNotEmpty)
             ? AppConfig.normalizeHermesUrl(hermesUrl)
@@ -446,9 +472,13 @@ Future<void> setupCoreServices() async {
       providerDiscoveryService,
     );
 
+    // Local-model hardware check for onboarding - local only, no auth
+    registerHardwareCapabilityService();
+
     // Desktop client detection - can check client type without auth
     final desktopClientDetectionService = DesktopClientDetectionService(
       authService: authService,
+      cloudAllowed: settingsPreferenceService.isCloudServicesEnabled,
     );
     serviceLocator.registerSingleton<DesktopClientDetectionService>(
       desktopClientDetectionService,
@@ -488,8 +518,12 @@ Future<void> setupCoreServices() async {
         clearPlainFiles.add(AppTempFiles.deleteAll);
         listRemainingPlainFiles.add(AppTempFiles.listRemaining);
         final localConversations = LocalConversationStorage();
+        final channelStore = DriftChannelStore(portabilityBrain);
         exportConversations = () async {
-          final conversations = await localConversations.loadConversations();
+          final stored = await channelStore.loadAll();
+          final conversations = stored.isNotEmpty
+              ? stored
+              : await localConversations.loadConversations();
           return <String, dynamic>{
             'export_date': DateTime.now().toIso8601String(),
             'total_conversations': conversations.length,
@@ -498,7 +532,10 @@ Future<void> setupCoreServices() async {
                 .toList(),
           };
         };
-        clearConversations = localConversations.clearAll;
+        clearConversations = () async {
+          await channelStore.clear();
+          await localConversations.clearAll();
+        };
         listRemainingConversationFiles =
             localConversations.listExistingConversationDataPaths;
         resetChatState = () async {
@@ -509,6 +546,27 @@ Future<void> setupCoreServices() async {
           }
         };
       }
+      // Permissioned local business knowledge (#1178). No embedding client is
+      // set: search is keyword search until a loopback one is opted into.
+      serviceLocator.registerSingleton<KnowledgeBaseService>(
+        KnowledgeBaseService(brain: portabilityBrain),
+      );
+      serviceLocator.registerSingleton<AgentBackupService>(
+        AgentBackupService(
+          brain: portabilityBrain,
+          reloadSteps: buildAgentBackupReloadSteps(serviceLocator),
+          beforeRestore: () async {
+            if (serviceLocator.isRegistered<StreamingChatService>()) {
+              await serviceLocator<StreamingChatService>().prepareForRestore();
+            }
+          },
+          onRestoreFailed: () {
+            if (serviceLocator.isRegistered<StreamingChatService>()) {
+              serviceLocator<StreamingChatService>().cancelRestore();
+            }
+          },
+        ),
+      );
       serviceLocator.registerSingleton<LocalAgentDataPortabilityService>(
         LocalAgentDataPortabilityService(
           brain: portabilityBrain,
@@ -577,11 +635,8 @@ Future<void> setupCoreServices() async {
       UrlSchemeRegistrationService(),
     );
 
-    // Gateway control service - manages OpenClaw Gateway lifecycle (start/stop/restart)
-    final gatewayControlService =
-        GatewayControlService(settingsPreferenceService);
-    serviceLocator
-        .registerSingleton<GatewayControlService>(gatewayControlService);
+    // OpenClaw CLI control is not part of the app. Hermes is the primary
+    // harness, and no OpenClaw runtime can be saved (#1042).
 
     // Setup status service - tracks first-run and setup completion
     final setupStatusService = SetupStatusService(
@@ -760,7 +815,11 @@ Future<void> _registerWebFallbackCoreServices() async {
   if (!serviceLocator.isRegistered<DesktopClientDetectionService>()) {
     serviceLocator.registerSingleton<DesktopClientDetectionService>(
       DesktopClientDetectionService(
-          authService: serviceLocator.get<AuthService>()),
+        authService: serviceLocator.get<AuthService>(),
+        cloudAllowed: serviceLocator
+            .get<SettingsPreferenceService>()
+            .isCloudServicesEnabled,
+      ),
     );
   }
 
@@ -771,6 +830,8 @@ Future<void> _registerWebFallbackCoreServices() async {
       ),
     );
   }
+
+  registerHardwareCapabilityService();
 
   try {
     await serviceLocator.get<AuthService>().init();
@@ -949,7 +1010,6 @@ Future<void> setupAuthenticatedServices() async {
     );
 
     // Connection Manager - requires authentication for tunnel/cloud connections
-    final gatewayControlService = serviceLocator.get<GatewayControlService>();
     final hermesStreamingService = serviceLocator.get<HermesStreamingService>();
     final connectionManager = ConnectionManagerService(
       hermesStreamingService: hermesStreamingService,
@@ -979,13 +1039,6 @@ Future<void> setupAuthenticatedServices() async {
     }
     serviceLocator
         .registerSingleton<ConnectionManagerService>(connectionManager);
-
-    // Wire up GatewayControlService with ConnectionManagerService now that both exist
-    AppConfig.verboseLog(
-        '[ServiceLocator] Wiring GatewayControlService with ConnectionManagerService...');
-    gatewayControlService.setConnectionManager(connectionManager);
-    AppConfig.verboseLog(
-        '[ServiceLocator] ✓ GatewayControlService now listens to connection changes');
 
     // Streaming chat service - requires connection manager
     final streamingChatService = StreamingChatService(
@@ -1020,7 +1073,8 @@ Future<void> setupAuthenticatedServices() async {
       unifiedConnectionService,
     );
 
-    // Agent Status Service - monitors OpenClaw Gateway agent status via WebSocket
+    // Agent status polling. The session list is a stub until a Hermes session
+    // source is wired (#1042).
     AppConfig.verboseLog('[ServiceLocator] Initializing AgentStatusService...');
     final localBrain = serviceLocator.get<LocalBrain>();
     final agentStatusService = AgentStatusService(
@@ -1059,18 +1113,42 @@ Future<void> setupAuthenticatedServices() async {
     serviceLocator.registerSingleton<ClipboardService>(clipboardService);
 
     // Admin services - require authentication and admin privileges
-    final adminService = AdminService(authService: authService);
+    final cloudAllowed = serviceLocator
+        .get<SettingsPreferenceService>()
+        .isCloudServicesEnabled;
+    final adminService = AdminService(
+      authService: authService,
+      cloudAllowed: cloudAllowed,
+    );
     serviceLocator.registerSingleton<AdminService>(adminService);
 
-    final adminDataFlushService =
-        AdminDataFlushService(authService: authService);
+    final adminDataFlushService = AdminDataFlushService(
+      authService: authService,
+      cloudAllowed: cloudAllowed,
+    );
     serviceLocator.registerSingleton<AdminDataFlushService>(
       adminDataFlushService,
     );
 
+    // Self-service account deletion (gated by the Cloud services switch)
+    serviceLocator.registerSingleton<AccountDeletionService>(
+      AccountDeletionService(
+        authService: authService,
+        cloudAllowed: cloudAllowed,
+      ),
+    );
+
     // Admin center service - requires authentication
-    final adminCenterService = AdminCenterService(authService: authService);
+    final adminCenterService = AdminCenterService(
+      authService: authService,
+      cloudAllowed: cloudAllowed,
+    );
     serviceLocator.registerSingleton<AdminCenterService>(adminCenterService);
+
+    // Read-only backup status for the Admin Center (#1122)
+    serviceLocator.registerSingleton<BackupStatusService>(
+      BackupStatusService(authService: authService, cloudAllowed: cloudAllowed),
+    );
 
     // Vision services - screen capture, camera input, and OCR
     AppConfig.verboseLog('[ServiceLocator] Initializing Vision services...');

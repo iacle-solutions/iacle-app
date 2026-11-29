@@ -221,7 +221,7 @@ abstract class AppLocalizations {
   /// No description provided for @desktopGuiAutomationSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Configure desktop automation'**
+  /// **'Runtime plugin. Off unless that runtime provides it.'**
   String get desktopGuiAutomationSubtitle;
 
   /// No description provided for @llmProviderSettingsTitle.
@@ -565,6 +565,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'View current connection status'**
   String get connectionStatusSubtitle;
+
+  /// No description provided for @connectionRemoteHubTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote hub access'**
+  String get connectionRemoteHubTitle;
+
+  /// No description provided for @connectionRemoteHubSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Off by default. When on, the hub listens beyond this computer and every private endpoint requires a token. Applies after a restart.'**
+  String get connectionRemoteHubSubtitle;
+
+  /// No description provided for @connectionRemoteHubRestart.
+  ///
+  /// In en, this message translates to:
+  /// **'Restart the app to apply this change.'**
+  String get connectionRemoteHubRestart;
+
+  /// No description provided for @connectionRemoteHubTokenLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Hub token (enter this on your phone)'**
+  String get connectionRemoteHubTokenLabel;
+
+  /// No description provided for @connectionRemoteHubTokenPending.
+  ///
+  /// In en, this message translates to:
+  /// **'A token will be created when the app restarts.'**
+  String get connectionRemoteHubTokenPending;
+
+  /// No description provided for @connectionRemoteHubCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy token'**
+  String get connectionRemoteHubCopy;
+
+  /// No description provided for @connectionRemoteHubCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Hub token copied.'**
+  String get connectionRemoteHubCopied;
 
   /// No description provided for @connectionRerunWizard.
   ///
@@ -1628,6 +1670,12 @@ abstract class AppLocalizations {
   /// **'Information'**
   String get agentDetailInformation;
 
+  /// Shown instead of Start/Stop/Restart when the active agent runtime (for example Hermes) cannot start or stop agents
+  ///
+  /// In en, this message translates to:
+  /// **'Agent control is not available for this runtime yet'**
+  String get agentControlNotAvailable;
+
   /// No description provided for @agentDetailId.
   ///
   /// In en, this message translates to:
@@ -2114,10 +2162,22 @@ abstract class AppLocalizations {
   /// **'Connect to desktop hub'**
   String get mobileHubConnect;
 
+  /// No description provided for @mobileHubTokenLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Hub token'**
+  String get mobileHubTokenLabel;
+
+  /// No description provided for @mobileHubTokenHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy this from desktop Settings → Connections → Remote hub access. Needed for chat through a remote hub.'**
+  String get mobileHubTokenHelper;
+
   /// No description provided for @mobileHubRemoteAccessNote.
   ///
   /// In en, this message translates to:
-  /// **'By default the desktop app only accepts connections from the same computer. A setting to let this phone connect is not available yet, so this connection fails with standard desktop builds.'**
+  /// **'By default the desktop hub only accepts this computer. On the PC, open Settings → Connections and turn on Remote hub access, then restart the desktop app and enter its hub token here.'**
   String get mobileHubRemoteAccessNote;
 
   /// No description provided for @welcomeSubtitle.
@@ -3896,12 +3956,6 @@ abstract class AppLocalizations {
   /// **'Support providers cannot complete setup or receive desktop-control authority unless wrapped by an agent runtime.'**
   String get configSupportProvidersNote;
 
-  /// No description provided for @configRequestPolicy.
-  ///
-  /// In en, this message translates to:
-  /// **'Runtime Request Policy'**
-  String get configRequestPolicy;
-
   /// No description provided for @configWindow.
   ///
   /// In en, this message translates to:
@@ -3925,12 +3979,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Not available yet: language, notifications, proxy, request timeouts, security, history and developer settings. The app does not offer these controls until it can apply them.'**
   String get configNotAvailableYetNote;
-
-  /// No description provided for @configAutoRestart.
-  ///
-  /// In en, this message translates to:
-  /// **'Auto-restart Runtime on Failure'**
-  String get configAutoRestart;
 
   /// No description provided for @configAppearance.
   ///
@@ -4145,13 +4193,13 @@ abstract class AppLocalizations {
   /// No description provided for @configLocalAgentDataSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Export or permanently delete on-device agent data (conversations, memories, logs). Local wipe finishes in seconds; cloud account deletion is separate.'**
+  /// **'Export or permanently delete on-device agent data (conversations, memories, logs). The export is a plain, unencrypted JSON file: keep it private, or use the encrypted Agent backup above. Local wipe finishes in seconds; cloud account deletion is separate.'**
   String get configLocalAgentDataSubtitle;
 
   /// No description provided for @configExportLocalAgentData.
   ///
   /// In en, this message translates to:
-  /// **'Export all local data'**
+  /// **'Export all local data (unencrypted JSON)'**
   String get configExportLocalAgentData;
 
   /// No description provided for @configDeleteLocalAgentData.
@@ -4207,6 +4255,246 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Deletion finished but verification found remaining rows. Check Storage diagnostics.'**
   String get configLocalAgentDataDeleteIncomplete;
+
+  /// No description provided for @configAgentBackup.
+  ///
+  /// In en, this message translates to:
+  /// **'Agent backup'**
+  String get configAgentBackup;
+
+  /// No description provided for @configAgentBackupSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Saves the agent\'s own state to one encrypted file so it can be recovered after a reinstall or machine change: conversations, memories, personality and identity, the action log, and Hermes reconnect settings (URL only). The file is encrypted with a passphrase you choose; if you lose the passphrase, the backup cannot be restored. It never includes API keys, tokens or passwords, and it does not include business data or documents.'**
+  String get configAgentBackupSubtitle;
+
+  /// No description provided for @configAgentBackupPassphraseTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Protect this backup with a passphrase'**
+  String get configAgentBackupPassphraseTitle;
+
+  /// No description provided for @configAgentBackupPassphraseIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'The backup file is encrypted with a key made from your passphrase. The passphrase is not saved anywhere and is not written in the file.'**
+  String get configAgentBackupPassphraseIntro;
+
+  /// No description provided for @configAgentBackupPassphraseWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'If you lose this passphrase, this backup cannot be restored. It cannot be recovered or reset, by you or by anyone else.'**
+  String get configAgentBackupPassphraseWarning;
+
+  /// No description provided for @configAgentBackupPassphraseLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Passphrase'**
+  String get configAgentBackupPassphraseLabel;
+
+  /// No description provided for @configAgentBackupPassphraseConfirmLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm passphrase'**
+  String get configAgentBackupPassphraseConfirmLabel;
+
+  /// No description provided for @configAgentBackupPassphraseTooShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Use at least {min} characters.'**
+  String configAgentBackupPassphraseTooShort(int min);
+
+  /// No description provided for @configAgentBackupPassphraseMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'The two passphrases do not match.'**
+  String get configAgentBackupPassphraseMismatch;
+
+  /// No description provided for @configAgentBackupPassphraseShow.
+  ///
+  /// In en, this message translates to:
+  /// **'Show passphrase'**
+  String get configAgentBackupPassphraseShow;
+
+  /// No description provided for @configAgentBackupPassphraseHide.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide passphrase'**
+  String get configAgentBackupPassphraseHide;
+
+  /// No description provided for @configAgentBackupCreateAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Create encrypted backup'**
+  String get configAgentBackupCreateAction;
+
+  /// No description provided for @configAgentBackupRestorePassphraseTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the backup passphrase'**
+  String get configAgentBackupRestorePassphraseTitle;
+
+  /// No description provided for @configAgentBackupRestorePassphraseHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the passphrase you chose when you made this backup. If it is lost, the backup cannot be restored.'**
+  String get configAgentBackupRestorePassphraseHelp;
+
+  /// No description provided for @configAgentBackupUnlockAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock'**
+  String get configAgentBackupUnlockAction;
+
+  /// No description provided for @configAgentBackupWrongPassphrase.
+  ///
+  /// In en, this message translates to:
+  /// **'Wrong passphrase, or the backup file was changed or damaged. Nothing was restored.'**
+  String get configAgentBackupWrongPassphrase;
+
+  /// No description provided for @configAgentBackupWorking.
+  ///
+  /// In en, this message translates to:
+  /// **'Working... this takes a few seconds.'**
+  String get configAgentBackupWorking;
+
+  /// No description provided for @configAgentBackupLegacyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'This backup is not encrypted'**
+  String get configAgentBackupLegacyTitle;
+
+  /// No description provided for @configAgentBackupLegacyWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'This file was made by an older version of the app and is not encrypted: anyone who gets a copy can read your conversations and memories. You can still restore it so you do not lose your data. Afterwards, create a new encrypted backup and delete this file. New backups are always encrypted.'**
+  String get configAgentBackupLegacyWarning;
+
+  /// No description provided for @configAgentBackupLegacyAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore anyway'**
+  String get configAgentBackupLegacyAction;
+
+  /// No description provided for @configAgentBackupNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Back up agent'**
+  String get configAgentBackupNow;
+
+  /// No description provided for @configAgentBackupRestore.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore agent from file'**
+  String get configAgentBackupRestore;
+
+  /// No description provided for @configAgentBackupNever.
+  ///
+  /// In en, this message translates to:
+  /// **'No agent backup yet.'**
+  String get configAgentBackupNever;
+
+  /// No description provided for @configAgentBackupLastOk.
+  ///
+  /// In en, this message translates to:
+  /// **'Last successful agent backup: {time}'**
+  String configAgentBackupLastOk(String time);
+
+  /// No description provided for @configAgentBackupLastFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Last attempt failed: {error}'**
+  String configAgentBackupLastFailed(String error);
+
+  /// No description provided for @configAgentBackupSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Encrypted agent backup saved to {filename}'**
+  String configAgentBackupSaved(String filename);
+
+  /// No description provided for @configAgentBackupFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Agent backup failed: {error}'**
+  String configAgentBackupFailed(String error);
+
+  /// No description provided for @configAgentBackupRestoreTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore agent from backup?'**
+  String get configAgentBackupRestoreTitle;
+
+  /// No description provided for @configAgentBackupRestoreConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'This backup was made on {date} and holds {rows} records. Restoring replaces this device\'s conversations, memories, personality and agent settings with the backup. Secrets are not part of a backup and are not changed. This cannot be undone.'**
+  String configAgentBackupRestoreConfirm(String date, int rows);
+
+  /// No description provided for @configAgentBackupNoAuditHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'This backup was made before the action log was included, so it carries no action history. The action log on this device is left as it is.'**
+  String get configAgentBackupNoAuditHistory;
+
+  /// No description provided for @configAgentBackupRestoreAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore'**
+  String get configAgentBackupRestoreAction;
+
+  /// No description provided for @configAgentBackupRestored.
+  ///
+  /// In en, this message translates to:
+  /// **'Agent restored and reloaded. Your conversations, personality, theme and agent connection now show the backup.'**
+  String get configAgentBackupRestored;
+
+  /// No description provided for @configAgentBackupRestoredRestart.
+  ///
+  /// In en, this message translates to:
+  /// **'Agent restored. Restart the app to apply it everywhere.'**
+  String get configAgentBackupRestoredRestart;
+
+  /// No description provided for @configAgentBackupRestoredPartial.
+  ///
+  /// In en, this message translates to:
+  /// **'Agent restored, but these parts could not be reloaded and still show the previous state: {parts}. Restart the app to apply them.'**
+  String configAgentBackupRestoredPartial(String parts);
+
+  /// No description provided for @configAgentBackupChatNotSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Until you restart, new chat messages are not saved.'**
+  String get configAgentBackupChatNotSaved;
+
+  /// No description provided for @configAgentBackupPartChat.
+  ///
+  /// In en, this message translates to:
+  /// **'conversations'**
+  String get configAgentBackupPartChat;
+
+  /// No description provided for @configAgentBackupPartPersonality.
+  ///
+  /// In en, this message translates to:
+  /// **'personality'**
+  String get configAgentBackupPartPersonality;
+
+  /// No description provided for @configAgentBackupPartTheme.
+  ///
+  /// In en, this message translates to:
+  /// **'theme'**
+  String get configAgentBackupPartTheme;
+
+  /// No description provided for @configAgentBackupPartRuntime.
+  ///
+  /// In en, this message translates to:
+  /// **'agent connection'**
+  String get configAgentBackupPartRuntime;
+
+  /// No description provided for @configAgentBackupRestoreFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Agent restore failed: {error}'**
+  String configAgentBackupRestoreFailed(String error);
 
   /// No description provided for @configUpdateMajor.
   ///
@@ -5186,41 +5474,47 @@ abstract class AppLocalizations {
   /// **'GUI Automation'**
   String get guiTitle;
 
-  /// No description provided for @guiScreenshot.
-  ///
-  /// In en, this message translates to:
-  /// **'Screenshot'**
-  String get guiScreenshot;
-
-  /// No description provided for @guiAnalyze.
-  ///
-  /// In en, this message translates to:
-  /// **'Analyze'**
-  String get guiAnalyze;
-
   /// No description provided for @guiActionsUnavailable.
   ///
   /// In en, this message translates to:
-  /// **'Running actions from this screen is not available yet.'**
+  /// **'GUI control is off for this runtime. The runtime plugin does that work, and this runtime has none.'**
   String get guiActionsUnavailable;
-
-  /// No description provided for @guiResult.
-  ///
-  /// In en, this message translates to:
-  /// **'Result'**
-  String get guiResult;
 
   /// No description provided for @guiLocalRuntime.
   ///
   /// In en, this message translates to:
-  /// **'GUI Automation uses the local agent runtime.'**
+  /// **'Hermes computer-use tools do GUI control. This app does not capture the screen or send it anywhere.'**
   String get guiLocalRuntime;
 
-  /// No description provided for @guiScreenshotSaved.
+  /// No description provided for @guiHarnessConsent.
   ///
   /// In en, this message translates to:
-  /// **'Screenshot saved: {path}'**
-  String guiScreenshotSaved(String path);
+  /// **'Allow the runtime plugin to use its GUI tools'**
+  String get guiHarnessConsent;
+
+  /// No description provided for @guiHarnessAllowed.
+  ///
+  /// In en, this message translates to:
+  /// **'Allowed. The runtime plugin does the work. This app does not capture the screen.'**
+  String get guiHarnessAllowed;
+
+  /// No description provided for @guiAuditUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'GUI control stays off because the audit log could not be written.'**
+  String get guiAuditUnavailable;
+
+  /// No description provided for @guiStateUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Screen control stays off. This app cannot reach the Hermes folder where the plugin reads this setting.'**
+  String get guiStateUnavailable;
+
+  /// No description provided for @guiStateWriteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The setting could not be saved, so screen control stays as it was.'**
+  String get guiStateWriteFailed;
 
   /// No description provided for @adminUsersTitle.
   ///
@@ -6344,6 +6638,54 @@ abstract class AppLocalizations {
   /// **'Critical action'**
   String get approvalCategoryCustom;
 
+  /// Label for an agent tool call that runs a shell command or code.
+  ///
+  /// In en, this message translates to:
+  /// **'Run a command'**
+  String get approvalCategoryShell;
+
+  /// Label for an agent tool call that writes a file outside the workspace.
+  ///
+  /// In en, this message translates to:
+  /// **'Write a file outside the workspace'**
+  String get approvalCategoryFileWrite;
+
+  /// Label for an agent tool call that sends an email, message or invoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Send an email or message'**
+  String get approvalCategoryEmailSend;
+
+  /// Label for an agent tool call that pays or refunds.
+  ///
+  /// In en, this message translates to:
+  /// **'Make a payment'**
+  String get approvalCategoryPayment;
+
+  /// Label for an agent tool call that deletes data.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete something'**
+  String get approvalCategoryDeletion;
+
+  /// Names the agent tool waiting for approval.
+  ///
+  /// In en, this message translates to:
+  /// **'Tool: {tool}'**
+  String approvalToolLine(String tool);
+
+  /// Explains that the agent waits and that the answer covers one call.
+  ///
+  /// In en, this message translates to:
+  /// **'The agent is paused until you decide. Approving allows this one action only.'**
+  String get approvalPausedNotice;
+
+  /// Button that approves exactly one tool call.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve once'**
+  String get approvalApproveOnce;
+
   /// Banner chip when a critical action awaits approval.
   ///
   /// In en, this message translates to:
@@ -6385,6 +6727,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Chat history is not being saved on this device. Check that the system keyring is available, then restart the app.'**
   String get chatHistoryNotSaved;
+
+  /// Label of the button that stops a reply while it is written. Used only when the agent runtime really cancels the work.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get chatStopReply;
+
+  /// Label of the stop button when the agent runtime cannot cancel: the app stops showing the reply but the agent may keep working.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop showing reply'**
+  String get chatStopShowingReply;
+
+  /// Small note under a reply the user stopped; the text above it is what had arrived.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopped'**
+  String get chatReplyStopped;
 
   /// No description provided for @sessionsTabAgents.
   ///
@@ -6493,6 +6853,1813 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Save (not available yet)'**
   String get adminEmailSaveNotAvailableButton;
+
+  /// No description provided for @cloudServicesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloud services'**
+  String get cloudServicesTitle;
+
+  /// No description provided for @cloudServicesSubtitleDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Off by default. While off, nothing is sent to the {product} cloud service.'**
+  String cloudServicesSubtitleDefault(String product);
+
+  /// No description provided for @cloudServicesSubtitleOnRegistered.
+  ///
+  /// In en, this message translates to:
+  /// **'On. This device is registered with the {product} cloud service. Brain sync and chat history use it from their next sync.'**
+  String cloudServicesSubtitleOnRegistered(String product);
+
+  /// No description provided for @cloudServicesSubtitleOnPending.
+  ///
+  /// In en, this message translates to:
+  /// **'On. Brain sync and chat history use the {product} cloud service from their next sync. Device registration has not completed; the app tries again the next time it starts.'**
+  String cloudServicesSubtitleOnPending(String product);
+
+  /// No description provided for @cloudServicesSubtitleOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off. Nothing more is sent to the {product} cloud service. Data already uploaded stays on the server: turning this off does not delete it.'**
+  String cloudServicesSubtitleOff(String product);
+
+  /// No description provided for @cloudServicesSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save this setting. Nothing was changed.'**
+  String get cloudServicesSaveFailed;
+
+  /// No description provided for @cloudServicesDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on cloud services?'**
+  String get cloudServicesDialogTitle;
+
+  /// No description provided for @cloudServicesDialogIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'While this is on, the app sends the following to the {product} cloud service:'**
+  String cloudServicesDialogIntro(String product);
+
+  /// No description provided for @cloudServicesDialogDeviceRegistration.
+  ///
+  /// In en, this message translates to:
+  /// **'Device registration and a heartbeat every 2 minutes: this device\'s ID, name, platform and app version.'**
+  String get cloudServicesDialogDeviceRegistration;
+
+  /// No description provided for @cloudServicesDialogBrainSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Brain sync every 5 minutes: agent activity events and pending record changes stored on this device are uploaded, and recent events are downloaded.'**
+  String get cloudServicesDialogBrainSync;
+
+  /// No description provided for @cloudServicesDialogChatHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat history, while you are signed in: your conversations and their messages are uploaded, and conversations saved on the server are downloaded.'**
+  String get cloudServicesDialogChatHistory;
+
+  /// No description provided for @cloudServicesDialogWebNote.
+  ///
+  /// In en, this message translates to:
+  /// **'In the web app, chat history is uploaded only while this is on. With it off, the current session stays in memory and is not stored in the browser or on the server.'**
+  String get cloudServicesDialogWebNote;
+
+  /// No description provided for @wizardCloudServicesQuietNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloud services are off. You can turn them on later in Settings.'**
+  String get wizardCloudServicesQuietNote;
+
+  /// No description provided for @cloudServicesDialogOutro.
+  ///
+  /// In en, this message translates to:
+  /// **'You can turn this off at any time. Turning it off stops new uploads; it does not delete data already uploaded.'**
+  String get cloudServicesDialogOutro;
+
+  /// No description provided for @cloudServicesDialogCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get cloudServicesDialogCancel;
+
+  /// No description provided for @cloudServicesDialogConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on'**
+  String get cloudServicesDialogConfirm;
+
+  /// No description provided for @localModelCheckChecking.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking whether this computer can host a local model...'**
+  String get localModelCheckChecking;
+
+  /// No description provided for @appRuntimeCheckSupportedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The app can run on this computer'**
+  String get appRuntimeCheckSupportedTitle;
+
+  /// No description provided for @appRuntimeCheckSupportedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'No hardware minimum is defined for the app itself yet, so an ordinary desktop or laptop is reported as supported unless detection fails. This is separate from the local model check below.'**
+  String get appRuntimeCheckSupportedBody;
+
+  /// No description provided for @appRuntimeCheckUnknownTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not check whether the app can run here'**
+  String get appRuntimeCheckUnknownTitle;
+
+  /// No description provided for @appRuntimeCheckUnknownBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Hardware detection did not return a result. This does not mean the app cannot run on this computer: no hardware minimum is defined for the app itself yet.'**
+  String get appRuntimeCheckUnknownBody;
+
+  /// No description provided for @localModelCheckSectionLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Local model (separate from running the app)'**
+  String get localModelCheckSectionLabel;
+
+  /// No description provided for @localModelGpuNote.
+  ///
+  /// In en, this message translates to:
+  /// **'GPU memory is detected for NVIDIA and AMD graphics cards. Apple Silicon GPUs share system memory, so for them only total memory counts. Intel and other GPUs are not detected.'**
+  String get localModelGpuNote;
+
+  /// No description provided for @localModelCheckSufficientTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'This computer can host a local model'**
+  String get localModelCheckSufficientTitle;
+
+  /// No description provided for @localModelCheckSufficientBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your agent runtime and its local model can run here.'**
+  String get localModelCheckSufficientBody;
+
+  /// No description provided for @localModelCheckInsufficientTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'This computer may not have enough hardware for a local model'**
+  String get localModelCheckInsufficientTitle;
+
+  /// No description provided for @localModelCheckInsufficientBody.
+  ///
+  /// In en, this message translates to:
+  /// **'You can still use the app here: the model can run on a local machine we provide, or on another computer you choose.'**
+  String get localModelCheckInsufficientBody;
+
+  /// No description provided for @localModelCheckUnknownTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Hardware check not available'**
+  String get localModelCheckUnknownTitle;
+
+  /// No description provided for @localModelCheckUnknownBody.
+  ///
+  /// In en, this message translates to:
+  /// **'A local model needs about {recommendedGb} GB of memory. If this computer has less, the model can run on a local machine we provide.'**
+  String localModelCheckUnknownBody(int recommendedGb);
+
+  /// No description provided for @localModelReasonUnsupportedPlatform.
+  ///
+  /// In en, this message translates to:
+  /// **'Hardware detection is not available on this platform.'**
+  String get localModelReasonUnsupportedPlatform;
+
+  /// No description provided for @localModelReasonProbeFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The hardware check did not return a result.'**
+  String get localModelReasonProbeFailed;
+
+  /// No description provided for @localModelReasonUnsupportedArchitecture.
+  ///
+  /// In en, this message translates to:
+  /// **'Processor architecture {architecture} is not supported for local models.'**
+  String localModelReasonUnsupportedArchitecture(String architecture);
+
+  /// No description provided for @localModelReasonBelowMinimum.
+  ///
+  /// In en, this message translates to:
+  /// **'Detected {memoryGb} GB of memory. A local model needs at least {minimumGb} GB, and {recommendedGb} GB is recommended.'**
+  String localModelReasonBelowMinimum(
+      String memoryGb, int minimumGb, int recommendedGb);
+
+  /// No description provided for @localModelReasonMiddleZone.
+  ///
+  /// In en, this message translates to:
+  /// **'Detected {memoryGb} GB of memory. Below {recommendedGb} GB, a local model only fits when a local model provider such as Ollama or LM Studio is already running on this computer.'**
+  String localModelReasonMiddleZone(String memoryGb, int recommendedGb);
+
+  /// No description provided for @localModelReasonMiddleZoneProvider.
+  ///
+  /// In en, this message translates to:
+  /// **'Detected {memoryGb} GB of memory and a running local model provider: {providers}.'**
+  String localModelReasonMiddleZoneProvider(String memoryGb, String providers);
+
+  /// No description provided for @localModelReasonMiddleZoneGpu.
+  ///
+  /// In en, this message translates to:
+  /// **'Detected {memoryGb} GB of memory and a GPU with {gpuMemoryGb} GB of video memory.'**
+  String localModelReasonMiddleZoneGpu(String memoryGb, String gpuMemoryGb);
+
+  /// No description provided for @localModelReasonMeetsRecommended.
+  ///
+  /// In en, this message translates to:
+  /// **'Detected {memoryGb} GB of memory ({architecture}).'**
+  String localModelReasonMeetsRecommended(String memoryGb, String architecture);
+
+  /// No description provided for @localModelReasonProviderReachable.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory could not be read, but a local model provider is already running on this computer: {providers}.'**
+  String localModelReasonProviderReachable(String providers);
+
+  /// No description provided for @localModelArchitectureUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'architecture not detected'**
+  String get localModelArchitectureUnknown;
+
+  /// No description provided for @downloadLocalModelRequirement.
+  ///
+  /// In en, this message translates to:
+  /// **'Running a local model on the same computer needs about {recommendedGb} GB of memory. With less, the app can use a local machine we provide to run the model.'**
+  String downloadLocalModelRequirement(int recommendedGb);
+
+  /// No description provided for @connectorsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Connectors'**
+  String get connectorsTitle;
+
+  /// No description provided for @connectorsNav.
+  ///
+  /// In en, this message translates to:
+  /// **'Connectors'**
+  String get connectorsNav;
+
+  /// No description provided for @connectorsSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search connectors'**
+  String get connectorsSearchHint;
+
+  /// No description provided for @connectorsFilterAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All ({count})'**
+  String connectorsFilterAll(int count);
+
+  /// No description provided for @connectorsFilterConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected ({count})'**
+  String connectorsFilterConnected(int count);
+
+  /// No description provided for @connectorsFilterAvailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Available ({count})'**
+  String connectorsFilterAvailable(int count);
+
+  /// No description provided for @connectorsCategoryAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All categories'**
+  String get connectorsCategoryAll;
+
+  /// No description provided for @connectorsCategoryProductivity.
+  ///
+  /// In en, this message translates to:
+  /// **'Productivity'**
+  String get connectorsCategoryProductivity;
+
+  /// No description provided for @connectorsCategoryEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Email'**
+  String get connectorsCategoryEmail;
+
+  /// No description provided for @connectorsSectionConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected'**
+  String get connectorsSectionConnected;
+
+  /// No description provided for @connectorsSectionAvailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Available'**
+  String get connectorsSectionAvailable;
+
+  /// No description provided for @connectorsEmptyConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'No connected accounts'**
+  String get connectorsEmptyConnected;
+
+  /// No description provided for @connectorsEmptyAvailable.
+  ///
+  /// In en, this message translates to:
+  /// **'No connectors match'**
+  String get connectorsEmptyAvailable;
+
+  /// No description provided for @connectorsConnectedBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected'**
+  String get connectorsConnectedBadge;
+
+  /// No description provided for @connectorsAddTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'View connector'**
+  String get connectorsAddTooltip;
+
+  /// No description provided for @connectorsScopedTools.
+  ///
+  /// In en, this message translates to:
+  /// **'Scoped tools'**
+  String get connectorsScopedTools;
+
+  /// No description provided for @connectorsNoTools.
+  ///
+  /// In en, this message translates to:
+  /// **'No tools are granted'**
+  String get connectorsNoTools;
+
+  /// No description provided for @connectorsToolsNotGranted.
+  ///
+  /// In en, this message translates to:
+  /// **'These tools are not granted until an account is connected.'**
+  String get connectorsToolsNotGranted;
+
+  /// No description provided for @connectorsAlias.
+  ///
+  /// In en, this message translates to:
+  /// **'Account alias'**
+  String get connectorsAlias;
+
+  /// No description provided for @connectorsLastSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Last successful sync'**
+  String get connectorsLastSync;
+
+  /// No description provided for @connectorsLastSyncNever.
+  ///
+  /// In en, this message translates to:
+  /// **'No successful sync'**
+  String get connectorsLastSyncNever;
+
+  /// No description provided for @connectorsAliasEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No alias'**
+  String get connectorsAliasEmpty;
+
+  /// No description provided for @connectorsHealth.
+  ///
+  /// In en, this message translates to:
+  /// **'Health'**
+  String get connectorsHealth;
+
+  /// No description provided for @connectorsHealthHealthy.
+  ///
+  /// In en, this message translates to:
+  /// **'Healthy'**
+  String get connectorsHealthHealthy;
+
+  /// No description provided for @connectorsHealthDegraded.
+  ///
+  /// In en, this message translates to:
+  /// **'Degraded'**
+  String get connectorsHealthDegraded;
+
+  /// No description provided for @connectorsHealthUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown'**
+  String get connectorsHealthUnknown;
+
+  /// No description provided for @connectorsRevoke.
+  ///
+  /// In en, this message translates to:
+  /// **'Revoke'**
+  String get connectorsRevoke;
+
+  /// No description provided for @connectorsReconnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnect'**
+  String get connectorsReconnect;
+
+  /// No description provided for @connectorsActionNotAvailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Not available yet'**
+  String get connectorsActionNotAvailable;
+
+  /// No description provided for @connectorsReadOnlyNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Read-only. Nothing is sent.'**
+  String get connectorsReadOnlyNote;
+
+  /// No description provided for @accountDeletionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete my account'**
+  String get accountDeletionTitle;
+
+  /// No description provided for @accountDeletionSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Permanently delete your {product} cloud account and its server data.'**
+  String accountDeletionSubtitle(String product);
+
+  /// No description provided for @accountDeletionDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete your account?'**
+  String get accountDeletionDialogTitle;
+
+  /// No description provided for @accountDeletionDialogBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This permanently deletes your {product} cloud account and the data stored for it on our server: sessions, subscriptions, conversations, preferences and usage records. It cannot be undone.'**
+  String accountDeletionDialogBody(String product);
+
+  /// No description provided for @accountDeletionLocalDataNote.
+  ///
+  /// In en, this message translates to:
+  /// **'It does not delete data stored on this device. To remove that, use \"Delete all local data\" under Local agent data in Configuration.'**
+  String get accountDeletionLocalDataNote;
+
+  /// No description provided for @accountDeletionTypePrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'To confirm, type {phrase} below, exactly as shown.'**
+  String accountDeletionTypePrompt(String phrase);
+
+  /// No description provided for @accountDeletionPhraseLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirmation phrase'**
+  String get accountDeletionPhraseLabel;
+
+  /// No description provided for @accountDeletionConfirmAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete my account'**
+  String get accountDeletionConfirmAction;
+
+  /// No description provided for @accountDeletionWorking.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleting your account...'**
+  String get accountDeletionWorking;
+
+  /// No description provided for @accountDeletionDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account was deleted and you were signed out. Data on this device was not deleted.'**
+  String get accountDeletionDone;
+
+  /// No description provided for @accountDeletionErrorCloudOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloud services are off, so nothing was sent and your account was not deleted. Turn on Cloud services in General settings, then try again.'**
+  String get accountDeletionErrorCloudOff;
+
+  /// No description provided for @accountDeletionErrorRateLimited.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many deletion attempts. Your account was not deleted. Try again in an hour.'**
+  String get accountDeletionErrorRateLimited;
+
+  /// No description provided for @accountDeletionErrorUnauthorized.
+  ///
+  /// In en, this message translates to:
+  /// **'Your sign-in is no longer valid, so your account was not deleted. Sign in again and retry.'**
+  String get accountDeletionErrorUnauthorized;
+
+  /// No description provided for @accountDeletionErrorSubscriptionActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel your paid plan first, then delete your account. Your account was not deleted and you are still signed in.'**
+  String get accountDeletionErrorSubscriptionActive;
+
+  /// No description provided for @accountDeletionErrorNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not reach the server, so your account was not deleted. Check your connection and retry.'**
+  String get accountDeletionErrorNetwork;
+
+  /// No description provided for @accountDeletionErrorServer.
+  ///
+  /// In en, this message translates to:
+  /// **'The server did not delete your account ({detail}). You are still signed in.'**
+  String accountDeletionErrorServer(String detail);
+
+  /// No description provided for @adminBackupsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Backups'**
+  String get adminBackupsTitle;
+
+  /// No description provided for @adminBackupsRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh backup status'**
+  String get adminBackupsRefresh;
+
+  /// No description provided for @adminBackupRestoreReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore ready'**
+  String get adminBackupRestoreReady;
+
+  /// No description provided for @adminBackupYes.
+  ///
+  /// In en, this message translates to:
+  /// **'Yes'**
+  String get adminBackupYes;
+
+  /// No description provided for @adminBackupNo.
+  ///
+  /// In en, this message translates to:
+  /// **'No'**
+  String get adminBackupNo;
+
+  /// No description provided for @adminBackupLastBackup.
+  ///
+  /// In en, this message translates to:
+  /// **'Last backup'**
+  String get adminBackupLastBackup;
+
+  /// No description provided for @adminBackupNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No backup yet'**
+  String get adminBackupNone;
+
+  /// No description provided for @adminBackupAgeNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Just now'**
+  String get adminBackupAgeNow;
+
+  /// No description provided for @adminBackupAgeMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} min ago'**
+  String adminBackupAgeMinutes(int count);
+
+  /// No description provided for @adminBackupAgeHours.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} h ago'**
+  String adminBackupAgeHours(int count);
+
+  /// No description provided for @adminBackupAgeDays.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} d ago'**
+  String adminBackupAgeDays(int count);
+
+  /// No description provided for @adminBackupLastVerification.
+  ///
+  /// In en, this message translates to:
+  /// **'Last verification'**
+  String get adminBackupLastVerification;
+
+  /// No description provided for @adminBackupVerifyPassed.
+  ///
+  /// In en, this message translates to:
+  /// **'Passed'**
+  String get adminBackupVerifyPassed;
+
+  /// No description provided for @adminBackupVerifyNotRun.
+  ///
+  /// In en, this message translates to:
+  /// **'Not verified yet'**
+  String get adminBackupVerifyNotRun;
+
+  /// No description provided for @adminBackupVerifyFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed: {reason}'**
+  String adminBackupVerifyFailed(String reason);
+
+  /// No description provided for @adminBackupReasonChecksumMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'the backup file does not match its checksum'**
+  String get adminBackupReasonChecksumMismatch;
+
+  /// No description provided for @adminBackupReasonFileMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'the backup file is missing'**
+  String get adminBackupReasonFileMissing;
+
+  /// No description provided for @adminBackupReasonEmptyFile.
+  ///
+  /// In en, this message translates to:
+  /// **'the backup file is empty'**
+  String get adminBackupReasonEmptyFile;
+
+  /// No description provided for @adminBackupReasonError.
+  ///
+  /// In en, this message translates to:
+  /// **'verification stopped because of an error'**
+  String get adminBackupReasonError;
+
+  /// No description provided for @adminBackupReasonUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'unknown reason'**
+  String get adminBackupReasonUnknown;
+
+  /// No description provided for @adminBackupNotReadyNoBackup.
+  ///
+  /// In en, this message translates to:
+  /// **'There is no backup to restore from.'**
+  String get adminBackupNotReadyNoBackup;
+
+  /// No description provided for @adminBackupNotReadyNotVerified.
+  ///
+  /// In en, this message translates to:
+  /// **'The latest backup has not been verified.'**
+  String get adminBackupNotReadyNotVerified;
+
+  /// No description provided for @adminBackupNotReadyVerificationFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The latest backup failed verification.'**
+  String get adminBackupNotReadyVerificationFailed;
+
+  /// No description provided for @adminBackupNotReadyFileMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'The latest backup file is missing.'**
+  String get adminBackupNotReadyFileMissing;
+
+  /// No description provided for @adminBackupShowDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Show details'**
+  String get adminBackupShowDetails;
+
+  /// No description provided for @adminBackupHideDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide details'**
+  String get adminBackupHideDetails;
+
+  /// No description provided for @adminBackupRetention.
+  ///
+  /// In en, this message translates to:
+  /// **'Retention'**
+  String get adminBackupRetention;
+
+  /// No description provided for @adminBackupRetentionValue.
+  ///
+  /// In en, this message translates to:
+  /// **'{days} days, up to {max} backups'**
+  String adminBackupRetentionValue(int days, int max);
+
+  /// No description provided for @adminBackupAppVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'App version'**
+  String get adminBackupAppVersion;
+
+  /// No description provided for @adminBackupEnvironment.
+  ///
+  /// In en, this message translates to:
+  /// **'Environment'**
+  String get adminBackupEnvironment;
+
+  /// No description provided for @adminBackupDatabaseReachable.
+  ///
+  /// In en, this message translates to:
+  /// **'Database reachable'**
+  String get adminBackupDatabaseReachable;
+
+  /// No description provided for @adminBackupLastAttempt.
+  ///
+  /// In en, this message translates to:
+  /// **'Last backup attempt'**
+  String get adminBackupLastAttempt;
+
+  /// No description provided for @adminBackupAttemptNotRecorded.
+  ///
+  /// In en, this message translates to:
+  /// **'Not recorded'**
+  String get adminBackupAttemptNotRecorded;
+
+  /// No description provided for @adminBackupAttemptOk.
+  ///
+  /// In en, this message translates to:
+  /// **'Succeeded {when}'**
+  String adminBackupAttemptOk(String when);
+
+  /// No description provided for @adminBackupAttemptFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed {when}: {reason}'**
+  String adminBackupAttemptFailed(String when, String reason);
+
+  /// No description provided for @adminBackupNoRestoreTest.
+  ///
+  /// In en, this message translates to:
+  /// **'Verification checks the backup file only. No trial restore has been run.'**
+  String get adminBackupNoRestoreTest;
+
+  /// No description provided for @adminBackupErrorUnauthorized.
+  ///
+  /// In en, this message translates to:
+  /// **'Your session has expired. Sign in again to see backup status.'**
+  String get adminBackupErrorUnauthorized;
+
+  /// No description provided for @adminBackupErrorForbidden.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account is not allowed to see backup status.'**
+  String get adminBackupErrorForbidden;
+
+  /// No description provided for @adminBackupErrorCloudOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloud services are off, so backup status was not requested. Turn them on in Settings to see it.'**
+  String get adminBackupErrorCloudOff;
+
+  /// No description provided for @adminBackupErrorNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup status could not be loaded. Check the connection and try again.'**
+  String get adminBackupErrorNetwork;
+
+  /// Sidebar entry for the chat home.
+  ///
+  /// In en, this message translates to:
+  /// **'Home'**
+  String get navHome;
+
+  /// Sidebar section title.
+  ///
+  /// In en, this message translates to:
+  /// **'Navigation'**
+  String get navSectionNavigation;
+
+  /// Sidebar entry.
+  ///
+  /// In en, this message translates to:
+  /// **'Overview'**
+  String get navOverview;
+
+  /// Sidebar entry.
+  ///
+  /// In en, this message translates to:
+  /// **'Channels'**
+  String get navChannels;
+
+  /// Sidebar entry.
+  ///
+  /// In en, this message translates to:
+  /// **'Sessions'**
+  String get navSessions;
+
+  /// Sidebar entry for agent runtimes.
+  ///
+  /// In en, this message translates to:
+  /// **'Runtimes'**
+  String get navRuntimes;
+
+  /// Sidebar entry.
+  ///
+  /// In en, this message translates to:
+  /// **'Usage'**
+  String get navUsage;
+
+  /// Sidebar section title.
+  ///
+  /// In en, this message translates to:
+  /// **'Management'**
+  String get navSectionManagement;
+
+  /// Sidebar entry.
+  ///
+  /// In en, this message translates to:
+  /// **'Agents'**
+  String get navAgents;
+
+  /// Sidebar entry.
+  ///
+  /// In en, this message translates to:
+  /// **'Skills'**
+  String get navSkills;
+
+  /// Sidebar entry.
+  ///
+  /// In en, this message translates to:
+  /// **'Nodes'**
+  String get navNodes;
+
+  /// Sidebar entry for scheduled jobs.
+  ///
+  /// In en, this message translates to:
+  /// **'Cron Jobs'**
+  String get navCronJobs;
+
+  /// Sidebar section title.
+  ///
+  /// In en, this message translates to:
+  /// **'Advanced'**
+  String get navSectionAdvanced;
+
+  /// Sidebar entry.
+  ///
+  /// In en, this message translates to:
+  /// **'Config'**
+  String get navConfig;
+
+  /// Sidebar entry.
+  ///
+  /// In en, this message translates to:
+  /// **'Debug'**
+  String get navDebug;
+
+  /// Sidebar entry.
+  ///
+  /// In en, this message translates to:
+  /// **'Logs'**
+  String get navLogs;
+
+  /// Sidebar link to the online documentation.
+  ///
+  /// In en, this message translates to:
+  /// **'Docs'**
+  String get navDocs;
+
+  /// Top banner text when no agent runtime is active.
+  ///
+  /// In en, this message translates to:
+  /// **'No agent runtime'**
+  String get bannerNoAgentRuntime;
+
+  /// Top banner chip: the runtime answers.
+  ///
+  /// In en, this message translates to:
+  /// **'Runtime healthy'**
+  String get bannerRuntimeHealthy;
+
+  /// Top banner chip: the runtime does not answer.
+  ///
+  /// In en, this message translates to:
+  /// **'Runtime offline'**
+  String get bannerRuntimeOffline;
+
+  /// Top banner chip with the number of models the runtime offers.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 runtime model} other{{count} runtime models}}'**
+  String bannerRuntimeModelCount(int count);
+
+  /// System tray menu item that shows the main window.
+  ///
+  /// In en, this message translates to:
+  /// **'Show {productName}'**
+  String trayShow(String productName);
+
+  /// System tray menu item that hides the window.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide to Tray'**
+  String get trayHide;
+
+  /// Disabled system tray menu line showing the connection state.
+  ///
+  /// In en, this message translates to:
+  /// **'Status: {status}'**
+  String trayStatusLine(String status);
+
+  /// Tray connection state.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected'**
+  String get trayStatusConnected;
+
+  /// Tray connection state.
+  ///
+  /// In en, this message translates to:
+  /// **'Partially Connected'**
+  String get trayStatusPartiallyConnected;
+
+  /// Tray connection state.
+  ///
+  /// In en, this message translates to:
+  /// **'Connecting...'**
+  String get trayStatusConnecting;
+
+  /// Tray connection state.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnected'**
+  String get trayStatusDisconnected;
+
+  /// System tray menu item that opens settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get traySettings;
+
+  /// System tray menu item that quits the app.
+  ///
+  /// In en, this message translates to:
+  /// **'Quit'**
+  String get trayQuit;
+
+  /// Tooltip of the system tray icon.
+  ///
+  /// In en, this message translates to:
+  /// **'{productName} - {status}'**
+  String trayTooltip(String productName, String status);
+
+  /// Shown when the Hermes runtime did not open a session.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open a Hermes session for this chat.'**
+  String get harnessErrorSessionNotOpened;
+
+  /// Shown when the Hermes runtime refused a chat turn.
+  ///
+  /// In en, this message translates to:
+  /// **'Hermes did not accept that turn.'**
+  String get harnessErrorTurnNotAccepted;
+
+  /// Shown when the runtime sent an approval request without the ids needed to answer it. Nothing was approved.
+  ///
+  /// In en, this message translates to:
+  /// **'The agent asked for approval in a form this app could not read, so that action did not run.'**
+  String get harnessErrorApprovalUnreadable;
+
+  /// Shown for a harness error without a more specific code.
+  ///
+  /// In en, this message translates to:
+  /// **'The agent could not complete that request.'**
+  String get harnessErrorUnknown;
+
+  /// No description provided for @configPageBookkeeping.
+  ///
+  /// In en, this message translates to:
+  /// **'Bookkeeping'**
+  String get configPageBookkeeping;
+
+  /// No description provided for @configPageBookkeepingSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Receipts and bank CSV into reviewed drafts'**
+  String get configPageBookkeepingSubtitle;
+
+  /// No description provided for @bookkeepingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Bookkeeping drafts'**
+  String get bookkeepingTitle;
+
+  /// No description provided for @bookkeepingLocalNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Everything stays on this device. Nothing is posted or sent: only drafts you confirm are exported to a CSV file you save.'**
+  String get bookkeepingLocalNote;
+
+  /// No description provided for @bookkeepingOcrNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Receipt text is read on this device from images (PNG, JPG, and similar). Text recognition is not available on every platform, and PDFs cannot be read yet. Suggested categories come from keyword rules, not from a model.'**
+  String get bookkeepingOcrNote;
+
+  /// No description provided for @bookkeepingImportReceipts.
+  ///
+  /// In en, this message translates to:
+  /// **'Import receipts'**
+  String get bookkeepingImportReceipts;
+
+  /// No description provided for @bookkeepingImportBankCsv.
+  ///
+  /// In en, this message translates to:
+  /// **'Import bank CSV'**
+  String get bookkeepingImportBankCsv;
+
+  /// No description provided for @bookkeepingExportConfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Export confirmed ({count})'**
+  String bookkeepingExportConfirmed(int count);
+
+  /// No description provided for @bookkeepingChartOfAccounts.
+  ///
+  /// In en, this message translates to:
+  /// **'Chart of accounts'**
+  String get bookkeepingChartOfAccounts;
+
+  /// No description provided for @bookkeepingEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No drafts yet. Import receipt images or a bank CSV.'**
+  String get bookkeepingEmpty;
+
+  /// No description provided for @bookkeepingSuggested.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggested'**
+  String get bookkeepingSuggested;
+
+  /// No description provided for @bookkeepingConfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirmed'**
+  String get bookkeepingConfirmed;
+
+  /// No description provided for @bookkeepingNeedsReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs review'**
+  String get bookkeepingNeedsReview;
+
+  /// No description provided for @bookkeepingConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm'**
+  String get bookkeepingConfirm;
+
+  /// No description provided for @bookkeepingReopen.
+  ///
+  /// In en, this message translates to:
+  /// **'Reopen'**
+  String get bookkeepingReopen;
+
+  /// No description provided for @bookkeepingEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get bookkeepingEdit;
+
+  /// No description provided for @bookkeepingDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get bookkeepingDelete;
+
+  /// No description provided for @bookkeepingFieldVendor.
+  ///
+  /// In en, this message translates to:
+  /// **'Vendor or description'**
+  String get bookkeepingFieldVendor;
+
+  /// No description provided for @bookkeepingFieldDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Date (YYYY-MM-DD)'**
+  String get bookkeepingFieldDate;
+
+  /// No description provided for @bookkeepingFieldTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Total'**
+  String get bookkeepingFieldTotal;
+
+  /// No description provided for @bookkeepingFieldGst.
+  ///
+  /// In en, this message translates to:
+  /// **'GST (TPS)'**
+  String get bookkeepingFieldGst;
+
+  /// No description provided for @bookkeepingFieldQst.
+  ///
+  /// In en, this message translates to:
+  /// **'QST (TVQ)'**
+  String get bookkeepingFieldQst;
+
+  /// No description provided for @bookkeepingFieldCategory.
+  ///
+  /// In en, this message translates to:
+  /// **'Category'**
+  String get bookkeepingFieldCategory;
+
+  /// No description provided for @bookkeepingUncategorised.
+  ///
+  /// In en, this message translates to:
+  /// **'Uncategorised'**
+  String get bookkeepingUncategorised;
+
+  /// No description provided for @bookkeepingInvalidValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the date and amounts.'**
+  String get bookkeepingInvalidValue;
+
+  /// No description provided for @bookkeepingSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get bookkeepingSave;
+
+  /// No description provided for @bookkeepingCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get bookkeepingCancel;
+
+  /// No description provided for @bookkeepingNeedsCategory.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a category and enter a non-zero total before confirming.'**
+  String get bookkeepingNeedsCategory;
+
+  /// No description provided for @bookkeepingImported.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} drafts added'**
+  String bookkeepingImported(int count);
+
+  /// No description provided for @bookkeepingSkippedPdf.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}: PDF text cannot be read yet, not imported.'**
+  String bookkeepingSkippedPdf(String name);
+
+  /// No description provided for @bookkeepingSkippedOcr.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}: text recognition is not available on this device, not imported.'**
+  String bookkeepingSkippedOcr(String name);
+
+  /// No description provided for @bookkeepingSkippedNoText.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}: no text found, not imported.'**
+  String bookkeepingSkippedNoText(String name);
+
+  /// No description provided for @bookkeepingSkippedUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}: unsupported file type, not imported.'**
+  String bookkeepingSkippedUnsupported(String name);
+
+  /// No description provided for @bookkeepingSkippedCsv.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}: columns not recognised (a date, a description and an amount or debit column are needed).'**
+  String bookkeepingSkippedCsv(String name);
+
+  /// No description provided for @bookkeepingCsvSkipped.
+  ///
+  /// In en, this message translates to:
+  /// **'{credits} deposits and {unreadable} unreadable rows skipped.'**
+  String bookkeepingCsvSkipped(int credits, int unreadable);
+
+  /// No description provided for @bookkeepingImportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Import failed: {error}'**
+  String bookkeepingImportFailed(String error);
+
+  /// No description provided for @bookkeepingExportNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No confirmed drafts to export.'**
+  String get bookkeepingExportNone;
+
+  /// No description provided for @bookkeepingExported.
+  ///
+  /// In en, this message translates to:
+  /// **'Exported {count} confirmed drafts as {filename}'**
+  String bookkeepingExported(int count, String filename);
+
+  /// No description provided for @bookkeepingExportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Export failed: {error}'**
+  String bookkeepingExportFailed(String error);
+
+  /// No description provided for @bookkeepingAccountCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Code'**
+  String get bookkeepingAccountCode;
+
+  /// No description provided for @bookkeepingAccountName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get bookkeepingAccountName;
+
+  /// No description provided for @bookkeepingAccountKeywords.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggestion keywords (comma separated)'**
+  String get bookkeepingAccountKeywords;
+
+  /// No description provided for @bookkeepingAddAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Add account'**
+  String get bookkeepingAddAccount;
+
+  /// No description provided for @bookkeepingAccountCodeTaken.
+  ///
+  /// In en, this message translates to:
+  /// **'That code is already used.'**
+  String get bookkeepingAccountCodeTaken;
+
+  /// No description provided for @deploymentProfileTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Deployment profile'**
+  String get deploymentProfileTitle;
+
+  /// No description provided for @deploymentProfileExplanation.
+  ///
+  /// In en, this message translates to:
+  /// **'Personal: optional cloud model providers follow the Cloud services and cloud model switches, as before. Sealed: the model runs on this computer or on a local machine we provide, and larger cloud inference is limited to enterprise providers under a data processing agreement. Cloud services must still be on for any cloud inference. No provider is marked as covered by such an agreement yet, so a sealed setup uses no cloud inference for now. A change applies fully after the app restarts.'**
+  String get deploymentProfileExplanation;
+
+  /// No description provided for @deploymentProfilePersonal.
+  ///
+  /// In en, this message translates to:
+  /// **'Personal'**
+  String get deploymentProfilePersonal;
+
+  /// No description provided for @deploymentProfileSealed.
+  ///
+  /// In en, this message translates to:
+  /// **'Sealed'**
+  String get deploymentProfileSealed;
+
+  /// No description provided for @deploymentProfileSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The profile could not be saved. It was not changed.'**
+  String get deploymentProfileSaveFailed;
+
+  /// No description provided for @deploymentProfileConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch to a sealed setup?'**
+  String get deploymentProfileConfirmTitle;
+
+  /// No description provided for @deploymentProfileConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'A sealed setup keeps the model local and limits larger cloud inference to enterprise providers under a data processing agreement. No provider is marked as covered by such an agreement yet, so no cloud model will be offered. You can switch back to Personal at any time.'**
+  String get deploymentProfileConfirmBody;
+
+  /// No description provided for @deploymentProfileConfirmCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get deploymentProfileConfirmCancel;
+
+  /// No description provided for @deploymentProfileConfirmAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch to sealed'**
+  String get deploymentProfileConfirmAction;
+
+  /// No description provided for @sealedLocalModelChecking.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking whether this computer can load a local model...'**
+  String get sealedLocalModelChecking;
+
+  /// No description provided for @sealedLocalModelReadyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Local model: ready'**
+  String get sealedLocalModelReadyTitle;
+
+  /// No description provided for @sealedLocalModelReadyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This computer can host a decent local model, as a sealed setup needs.'**
+  String get sealedLocalModelReadyBody;
+
+  /// No description provided for @sealedLocalModelNotReadyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Local model: not ready'**
+  String get sealedLocalModelNotReadyTitle;
+
+  /// No description provided for @sealedLocalModelNotReadyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This computer is below what a local model needs. A local machine we provide can host the model.'**
+  String get sealedLocalModelNotReadyBody;
+
+  /// No description provided for @sealedLocalModelUnknownTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Local model: unknown'**
+  String get sealedLocalModelUnknownTitle;
+
+  /// No description provided for @sealedLocalModelUnknownBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The hardware check is not available here, so we cannot say whether this computer can host a local model. If it cannot, a local machine we provide can host the model.'**
+  String get sealedLocalModelUnknownBody;
+
+  /// No description provided for @codeBlockCopyTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy code'**
+  String get codeBlockCopyTooltip;
+
+  /// No description provided for @codeBlockCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Code copied to the clipboard'**
+  String get codeBlockCopied;
+
+  /// Tooltip of the discreet conversations button in the chat header.
+  ///
+  /// In en, this message translates to:
+  /// **'Conversations'**
+  String get conversationsTooltip;
+
+  /// Title of the conversations sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Conversations'**
+  String get conversationsTitle;
+
+  /// Starts another conversation.
+  ///
+  /// In en, this message translates to:
+  /// **'New conversation'**
+  String get conversationsNew;
+
+  /// Badge on the main conversation.
+  ///
+  /// In en, this message translates to:
+  /// **'Main'**
+  String get conversationsMain;
+
+  /// Menu entry to rename a conversation.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename'**
+  String get conversationsRename;
+
+  /// Title of the rename dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename conversation'**
+  String get conversationsRenameTitle;
+
+  /// Menu entry that moves a conversation to Trash.
+  ///
+  /// In en, this message translates to:
+  /// **'Move to Trash'**
+  String get conversationsMoveToTrash;
+
+  /// Heading of the Trash section. {count} is the number of conversations in it.
+  ///
+  /// In en, this message translates to:
+  /// **'Trash ({count})'**
+  String conversationsTrashSection(int count);
+
+  /// Shown when Trash holds no conversation.
+  ///
+  /// In en, this message translates to:
+  /// **'Trash is empty.'**
+  String get conversationsTrashEmpty;
+
+  /// Brings a conversation back from Trash.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore'**
+  String get conversationsRestore;
+
+  /// Permanently deletes a conversation from Trash after approval.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete permanently'**
+  String get conversationsPurge;
+
+  /// Shown after a conversation is moved to Trash.
+  ///
+  /// In en, this message translates to:
+  /// **'Moved to Trash on this device. The runtime keeps its own copy and has no Trash; it is only asked to end it if you delete permanently.'**
+  String get conversationsTrashed;
+
+  /// Shown after a conversation is restored.
+  ///
+  /// In en, this message translates to:
+  /// **'Restored from Trash.'**
+  String get conversationsRestored;
+
+  /// Shown when switching is refused during a reply.
+  ///
+  /// In en, this message translates to:
+  /// **'Wait for the reply to finish before switching conversations.'**
+  String get conversationsBusy;
+
+  /// Title of the approval prompt for a purge.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete a conversation permanently'**
+  String get conversationsPurgeApprovalTitle;
+
+  /// Summary of the approval prompt for a purge.
+  ///
+  /// In en, this message translates to:
+  /// **'Permanently delete \"{title}\" ({count} messages) from this device. This cannot be undone.'**
+  String conversationsPurgeApprovalSummary(String title, int count);
+
+  /// Result of a purge with no runtime session.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted permanently from this device. No runtime copy was linked to it.'**
+  String get conversationsPurgedNoRuntime;
+
+  /// Result of a purge where the runtime ended its session.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted permanently from this device, and the runtime ended its copy.'**
+  String get conversationsPurgedRuntimeEnded;
+
+  /// Result of a purge where the runtime copy could not be ended.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted permanently from this device. The runtime could not be reached, so its copy may remain there.'**
+  String get conversationsPurgedRuntimeNotReached;
+
+  /// Shown when the approval was denied or timed out.
+  ///
+  /// In en, this message translates to:
+  /// **'Not deleted: the approval was denied.'**
+  String get conversationsPurgeDenied;
+
+  /// Shown when no approval gate exists.
+  ///
+  /// In en, this message translates to:
+  /// **'Not deleted: approvals are not available.'**
+  String get conversationsPurgeUnavailable;
+
+  /// Shown when a purge targets a conversation that is not in Trash.
+  ///
+  /// In en, this message translates to:
+  /// **'Not deleted: the conversation is no longer in Trash.'**
+  String get conversationsPurgeNotInTrash;
+
+  /// No description provided for @accessProfileStepTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'How much should {product} be allowed to do?'**
+  String accessProfileStepTitle(String product);
+
+  /// No description provided for @accessProfileStepIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick the starting point that fits you. Each profile sets the options below, and you can change any of them before you apply. Everything stays changeable later in Settings.'**
+  String get accessProfileStepIntro;
+
+  /// No description provided for @accessProfilePersonalTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Personal'**
+  String get accessProfilePersonalTitle;
+
+  /// No description provided for @accessProfilePersonalSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Local first, as the app works today. Cloud services follow your own switches. The agent cannot control your screen or change its own skills.'**
+  String get accessProfilePersonalSummary;
+
+  /// No description provided for @accessProfileBusinessTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Business'**
+  String get accessProfileBusinessTitle;
+
+  /// No description provided for @accessProfileBusinessSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'A sealed setup for work: the model stays local and larger cloud inference is limited to providers under a data processing agreement. No screen control and no self-changes.'**
+  String get accessProfileBusinessSummary;
+
+  /// No description provided for @accessProfileRegulatedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Regulated'**
+  String get accessProfileRegulatedTitle;
+
+  /// No description provided for @accessProfileRegulatedSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'The strictest setup: sealed, and the cloud switches are turned off. No screen control and no self-changes.'**
+  String get accessProfileRegulatedSummary;
+
+  /// No description provided for @accessProfileOperatorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Operator'**
+  String get accessProfileOperatorTitle;
+
+  /// No description provided for @accessProfileOperatorSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'For people who want the agent to do more: screen control and self-improvement are requested, and each only turns on after you read the risks and confirm.'**
+  String get accessProfileOperatorSummary;
+
+  /// No description provided for @accessProfileCustomized.
+  ///
+  /// In en, this message translates to:
+  /// **'Customized'**
+  String get accessProfileCustomized;
+
+  /// No description provided for @accessProfileWhatItSets.
+  ///
+  /// In en, this message translates to:
+  /// **'What this sets'**
+  String get accessProfileWhatItSets;
+
+  /// No description provided for @accessProfileCustomizeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Customize'**
+  String get accessProfileCustomizeTitle;
+
+  /// No description provided for @accessProfileApply.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply these settings'**
+  String get accessProfileApply;
+
+  /// No description provided for @accessProfileApplying.
+  ///
+  /// In en, this message translates to:
+  /// **'Applying…'**
+  String get accessProfileApplying;
+
+  /// No description provided for @accessSettingDeploymentProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Deployment profile'**
+  String get accessSettingDeploymentProfile;
+
+  /// No description provided for @accessSettingCloudOutbound.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloud use'**
+  String get accessSettingCloudOutbound;
+
+  /// No description provided for @accessSettingLocalModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Local model required'**
+  String get accessSettingLocalModel;
+
+  /// No description provided for @accessSettingConnectors.
+  ///
+  /// In en, this message translates to:
+  /// **'Connector scopes'**
+  String get accessSettingConnectors;
+
+  /// No description provided for @accessSettingScreenControl.
+  ///
+  /// In en, this message translates to:
+  /// **'Screen control'**
+  String get accessSettingScreenControl;
+
+  /// No description provided for @accessSettingSelfImprovement.
+  ///
+  /// In en, this message translates to:
+  /// **'Agent self-improvement'**
+  String get accessSettingSelfImprovement;
+
+  /// No description provided for @accessSettingApproval.
+  ///
+  /// In en, this message translates to:
+  /// **'Approval of critical actions'**
+  String get accessSettingApproval;
+
+  /// No description provided for @accessSettingLayout.
+  ///
+  /// In en, this message translates to:
+  /// **'Layout mode'**
+  String get accessSettingLayout;
+
+  /// No description provided for @accessSettingAudit.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup and audit visibility'**
+  String get accessSettingAudit;
+
+  /// No description provided for @accessSettingAttachments.
+  ///
+  /// In en, this message translates to:
+  /// **'Sharing attachments with the cloud'**
+  String get accessSettingAttachments;
+
+  /// No description provided for @accessValueCloudOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off: Cloud services and the cloud model switch are turned off'**
+  String get accessValueCloudOff;
+
+  /// No description provided for @accessValueCloudExisting.
+  ///
+  /// In en, this message translates to:
+  /// **'As you set it in Cloud services (off until you turn it on)'**
+  String get accessValueCloudExisting;
+
+  /// No description provided for @accessValueOn.
+  ///
+  /// In en, this message translates to:
+  /// **'On, after you confirm'**
+  String get accessValueOn;
+
+  /// No description provided for @accessValueOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get accessValueOff;
+
+  /// No description provided for @accessValueAlwaysOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Always on: you approve emails, payments, deletions and other critical actions'**
+  String get accessValueAlwaysOn;
+
+  /// No description provided for @accessValueNotAvailableYet.
+  ///
+  /// In en, this message translates to:
+  /// **'Not available yet. This profile does not change it.'**
+  String get accessValueNotAvailableYet;
+
+  /// No description provided for @accessValueNotAvailableHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Not available on this setup. It needs Hermes on this computer, so it stays off.'**
+  String get accessValueNotAvailableHere;
+
+  /// No description provided for @accessNoteLocalModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Sealed setups show whether this computer can run a local model in General settings. Nothing blocks use yet.'**
+  String get accessNoteLocalModel;
+
+  /// No description provided for @accessRiskNeedsConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs your confirmation. Until you confirm, nothing changes.'**
+  String get accessRiskNeedsConfirm;
+
+  /// No description provided for @accessRiskConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'I have read this and I allow it'**
+  String get accessRiskConfirm;
+
+  /// No description provided for @accessRiskScreenTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Screen control'**
+  String get accessRiskScreenTitle;
+
+  /// No description provided for @accessRiskScreenBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The agent can look at your screen and operate your mouse and keyboard through Hermes. It may see anything that is open, including private messages and passwords on screen, and it can click or type for you. You can turn it off at any time.'**
+  String get accessRiskScreenBody;
+
+  /// No description provided for @accessRiskSelfTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Agent self-improvement'**
+  String get accessRiskSelfTitle;
+
+  /// No description provided for @accessRiskSelfBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The agent can create, change and delete its own skills, which are instructions and code it runs later. A mistake or a bad source could make it behave differently without you reviewing each change. You can turn it off at any time; skills already changed stay changed.'**
+  String get accessRiskSelfBody;
+
+  /// No description provided for @accessRiskSealedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sealed setup'**
+  String get accessRiskSealedTitle;
+
+  /// No description provided for @accessRiskSealedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The model must run on this computer or on a local machine we provide, and larger cloud inference is limited to providers under a data processing agreement. No provider is marked as covered yet, so no cloud model is offered. You can switch back to Personal in General settings.'**
+  String get accessRiskSealedBody;
+
+  /// No description provided for @accessApplyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Result'**
+  String get accessApplyTitle;
+
+  /// No description provided for @accessApplyApplied.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved'**
+  String get accessApplyApplied;
+
+  /// No description provided for @accessApplyUnchanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Already set'**
+  String get accessApplyUnchanged;
+
+  /// No description provided for @accessApplyNotConfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Not confirmed, so not changed'**
+  String get accessApplyNotConfirmed;
+
+  /// No description provided for @accessApplyFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not be saved or confirmed. It was not changed.'**
+  String get accessApplyFailed;
+
+  /// No description provided for @accessApplyUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Not available, not changed'**
+  String get accessApplyUnavailable;
+
+  /// No description provided for @accessApplyDone.
+  ///
+  /// In en, this message translates to:
+  /// **'These settings are saved. You can change any of them later in Settings.'**
+  String get accessApplyDone;
+
+  /// No description provided for @accessApplyIncomplete.
+  ///
+  /// In en, this message translates to:
+  /// **'Some settings were not changed. What is shown above is what is in effect.'**
+  String get accessApplyIncomplete;
+
+  /// No description provided for @selfImprovementTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Agent self-improvement'**
+  String get selfImprovementTitle;
+
+  /// No description provided for @selfImprovementExplanation.
+  ///
+  /// In en, this message translates to:
+  /// **'Off by default. When on, the agent may create, change and delete its own skills.'**
+  String get selfImprovementExplanation;
+
+  /// No description provided for @selfImprovementUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Not available on this setup. It needs Hermes on this computer, so it stays off.'**
+  String get selfImprovementUnavailable;
+
+  /// No description provided for @selfImprovementFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The change could not be saved or confirmed. It was not changed.'**
+  String get selfImprovementFailed;
+
+  /// No description provided for @selfImprovementAuditFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The change could not be recorded in the audit log, so it was not made.'**
+  String get selfImprovementAuditFailed;
+
+  /// No description provided for @selfImprovementConfirmAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow'**
+  String get selfImprovementConfirmAction;
+
+  /// No description provided for @selfImprovementConfirmCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get selfImprovementConfirmCancel;
 }
 
 class _AppLocalizationsDelegate

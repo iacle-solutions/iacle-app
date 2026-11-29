@@ -1,3 +1,8 @@
+# Not for Dokploy. Hosted deploys use config/docker/docker-compose.dokploy-backend.yml
+# (api-backend and streaming-proxy on GHCR, no Traefik labels, no host ports).
+# See docs/deployment/DOKPLOY.md. This file is a legacy Swarm-style stack with
+# its own Traefik, Redis, and published ports.
+#
 # Pistisai Production Docker Compose Stack
 # Deploy with: docker stack deploy -c docker-compose.prod.yml pistisai
 #
@@ -29,9 +34,12 @@ services:
       - DB_PATH=/data/pistisai.db
       - REDIS_HOST=redis
       - REDIS_PORT=6379
+      - AGENT_WEBHOOK_SECRET=${AGENT_WEBHOOK_SECRET}
       - OPENCLAW_WEBHOOK_SECRET=${OPENCLAW_WEBHOOK_SECRET}
+      - BACKUP_DIR=/app/backups
     volumes:
       - api-data:/data
+      - pistisai_backups:/app/backups
       - /etc/pistisai:/etc/pistisai:ro
     networks:
       - backend
@@ -80,7 +88,13 @@ services:
       - SENTRY_DSN=${SENTRY_DSN}
       - SENTRY_ENVIRONMENT=production
       - OTLP_ENDPOINT=http://jaeger:4318
-      - JWT_SECRET=${JWT_SECRET}
+      # proxy-server.js validates the Cloudflare Access token when both
+      # CF_ACCESS_TEAM_DOMAIN and CF_ACCESS_AUD are set (401 otherwise;
+      # /health and /stats stay open). Both empty = not enforced, with a
+      # startup warning; only one set = the container exits at startup.
+      - CF_ACCESS_TEAM_DOMAIN=${CF_ACCESS_TEAM_DOMAIN:-}
+      - CF_ACCESS_AUD=${CF_ACCESS_AUD:-}
+      # Required: without it /stats answers 401 to every caller.
       - PROXY_STATS_TOKEN=${PROXY_STATS_TOKEN}
       - WS_HEARTBEAT_INTERVAL=30000
     networks:
@@ -240,6 +254,7 @@ networks:
 
 volumes:
   api-data:
+  pistisai_backups:
   redis-data:
   traefik-letsencrypt:
   prometheus-data:

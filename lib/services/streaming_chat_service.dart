@@ -7,7 +7,20 @@ import '../models/message.dart';
 import '../models/streaming_message.dart';
 
 import 'streaming_service.dart';
-import 'hermes/hermes_session_transcript.dart';
+import '../database/drift_local_brain.dart'
+    hide AgentEvent, Conversation, Message;
+import 'agent_session/channel_store.dart';
+import 'agent_session/conversation_trash.dart';
+import 'approval_gate_service.dart';
+import 'agent_session/drift_channel_store.dart';
+import 'agent_session/conversation_runtime_session_store.dart';
+import 'agent_session/channel_commands.dart';
+import 'agent_session/legacy_history_import.dart';
+import 'agent_session/harness_adapter.dart';
+import 'agent_session/harness_event.dart';
+import 'agent_session/hermes_harness_adapter.dart';
+import 'agent_session/runtime_session_map.dart';
+import 'agent_session/tool_approval_coordinator.dart';
 import 'hermes/hermes_streaming_service.dart';
 import 'hermes/transcript_import_floor.dart';
 import 'streaming_content_update.dart';
@@ -42,6 +55,142 @@ String userFacingChatError(Object error, {required bool isConnected}) {
 String userFacingEmptyReply() =>
     'The agent finished without a reply. Check the runtime and try again.';
 
+/// Metadata key on a local message that records the runtime's id for the
+/// same turn, so later syncs recognise it without comparing text again.
+const String runtimeMessageIdKey = 'runtime_message_id';
+
+/// Harness name used for the Hermes session mapping on a conversation.
+const String hermesHarness = hermesHarnessId;
+
+/// A history row from a harness adapter as a local chat message, in the
+/// form the Hermes transcript reader produced before the adapter existed.
+Message messageFromHarness(HarnessMessage message, String harnessId) {
+  final role = switch (message.role) {
+    HarnessRole.user => MessageRole.user,
+    HarnessRole.assistant => MessageRole.assistant,
+    HarnessRole.system || HarnessRole.tool => MessageRole.system,
+  };
+  return Message(
+    id: message.id,
+    content: message.content,
+    role: role,
+    timestamp: message.createdAt.toLocal(),
+    model: role == MessageRole.assistant ? '$harnessId-agent' : null,
+  );
+}
+
+/// Adds runtime transcript rows that the local thread does not have yet.
+///
+/// The local thread is the source of truth (#1065): its rows are never
+/// removed or reordered, and rows written on this device keep their text.
+/// A runtime row is already present when:
+/// - a local row has its id, or records it under [runtimeMessageIdKey];
+/// - or a local row written on this device has the same role and text
+///   within [matchWindow] (the runtime stored the same turn under its own
+///   id). That local row is then linked to the runtime id.
+///
+/// Rows that came from the runtime are refreshed when the runtime's copy
+/// grew (a reply still being written when it was first imported). A linked
+/// local reply is extended the same way. The local welcome row is dropped
+/// when the thread has no turns yet and the runtime brings some.
+///
+/// Returns the new list and whether anything changed.
+({List<Message> messages, bool changed}) appendRuntimeTranscript({
+  required List<Message> local,
+  required List<Message> runtime,
+  Duration matchWindow = const Duration(minutes: 15),
+}) {
+  if (runtime.isEmpty) return (messages: local, changed: false);
+  final result = List<Message>.from(local);
+  final runtimeIds = {for (final message in runtime) message.id};
+  final indexByRuntimeId = <String, int>{};
+  for (int i = 0; i < result.length; i++) {
+    final linked = result[i].metadata?[runtimeMessageIdKey];
+    if (linked is String) indexByRuntimeId[linked] = i;
+    if (runtimeIds.contains(result[i].id)) {
+      indexByRuntimeId[result[i].id] = i;
+    }
+  }
+
+  bool changed = false;
+  final appended = <Message>[];
+  for (final row in runtime) {
+    final index = indexByRuntimeId[row.id] ??
+        _localTwinIndex(result, row, runtimeIds, matchWindow);
+    if (index == null) {
+      appended.add(row.copyWith(
+        metadata: {...?row.metadata, runtimeMessageIdKey: row.id},
+      ));
+      continue;
+    }
+    final current = result[index];
+    var next = current;
+    if (current.metadata?[runtimeMessageIdKey] != row.id) {
+      next = next.copyWith(
+        metadata: {...?current.metadata, runtimeMessageIdKey: row.id},
+      );
+    }
+    final fromRuntime = current.id == row.id;
+    final grew = row.content != current.content &&
+        row.content.startsWith(current.content);
+    if (current.role == row.role &&
+        (fromRuntime || current.isAssistant) &&
+        grew) {
+      next = next.copyWith(content: row.content);
+    }
+    if (!identical(next, current)) {
+      result[index] = next;
+      indexByRuntimeId[row.id] = index;
+      changed = true;
+    }
+  }
+
+  if (appended.isEmpty) return (messages: result, changed: changed);
+  final hasTurns = result.any((m) => m.isUser || m.isAssistant);
+  return (
+    messages: [
+      ...hasTurns ? result : result.where((m) => !m.isSystem),
+      ...appended,
+    ],
+    changed: true,
+  );
+}
+
+/// Index of a local row written on this device that matches [row]: same
+/// role, same text (a reply may since have grown on the runtime), close in
+/// time, and not linked to a runtime row yet. The closest one wins.
+int? _localTwinIndex(
+  List<Message> local,
+  Message row,
+  Set<String> runtimeIds,
+  Duration window,
+) {
+  if (row.isSystem) return null;
+  final text = row.content.trim();
+  int? best;
+  Duration? bestGap;
+  for (int i = 0; i < local.length; i++) {
+    final candidate = local[i];
+    if (candidate.role != row.role ||
+        candidate.status != MessageStatus.sent ||
+        runtimeIds.contains(candidate.id) ||
+        candidate.metadata?[runtimeMessageIdKey] != null) {
+      continue;
+    }
+    final mine = candidate.content.trim();
+    final sameText = mine == text ||
+        (row.isAssistant && mine.isNotEmpty && text.startsWith(mine));
+    if (!sameText) continue;
+    final gap = candidate.timestamp.difference(row.timestamp).abs();
+    if (gap > window) continue;
+    if (bestGap == null || gap < bestGap) {
+      best = i;
+      bestGap = gap;
+    }
+  }
+  return best;
+}
+
 /// Enhanced chat service with real-time streaming support
 ///
 /// Provides progressive message streaming, real-time UI updates,
@@ -52,13 +201,24 @@ class StreamingChatService extends ChangeNotifier {
 
   StreamingChatService(
     this._connectionManager,
-    AuthService authService,
-  ) : _storageService = ConversationStorageService(
-          authService: authService,
-          cloudAllowed: _cloudServicesEnabled,
-        ) {
+    AuthService authService, {
+    ChannelStore? channelStore,
+    ConversationStorageService? storageService,
+  }) : _storageService = storageService ??
+            ConversationStorageService(
+              authService: authService,
+              cloudAllowed: _cloudServicesEnabled,
+              channelStore: channelStore ?? _registeredChannelStore(),
+            ) {
     _initializeService();
     _bindAgentNameListener();
+  }
+
+  /// The Drift database, when the app has registered one. Tests that do not
+  /// register [LocalBrain] keep the JSON file path.
+  static ChannelStore? _registeredChannelStore() {
+    if (!di.serviceLocator.isRegistered<LocalBrain>()) return null;
+    return DriftChannelStore(di.serviceLocator<LocalBrain>());
   }
 
   /// Reads the cloud-services switch at each call (off by default, and off
@@ -72,10 +232,29 @@ class StreamingChatService extends ChangeNotifier {
         .isCloudServicesEnabled();
   }
 
-  /// The one conversation for this harness. Every connected device uses the
-  /// same `pistisai` session id and loads the transcript from the harness.
+  /// Every channel this device has stored. [_mainChannel] is the one on screen.
+  final List<Conversation> _channels = [];
+
+  /// The one conversation on screen, kept in the local store (the source of
+  /// truth). The runtime transcript only adds rows this device does not have yet.
   Conversation? _mainChannel;
+
+  /// Runtime session ids per channel, saved on [_mainChannel]. Loaded with
+  /// the conversation; null until then.
+  RuntimeSessionMap? _runtimeSessions;
+  HermesHarnessAdapter? _hermesAdapterCache;
+  ToolApprovalCoordinator? _toolApprovals;
   Timer? _sharedChannelTimer;
+
+  /// Set by [dispose]. A transcript read that finishes afterwards must not
+  /// touch the service (#1212).
+  bool _disposed = false;
+
+  @override
+  void notifyListeners() {
+    if (_disposed) return;
+    super.notifyListeners();
+  }
   bool _syncingSharedChannel = false;
   String? _channelSyncError;
   AvatarStateService? _avatarState;
@@ -103,10 +282,41 @@ class StreamingChatService extends ChangeNotifier {
   final List<ToolCall> _completedToolCalls = [];
   bool _isAgentRunning = false;
 
+  /// Completes when the adapter turn on screen is over, by its own end or
+  /// by [stopGeneration]. Null when no adapter turn is running.
+  Completer<void>? _adapterTurnDone;
+
   // Getters
   Conversation? get currentConversation => _mainChannel;
+  List<Conversation> get channels => List.unmodifiable(_channels);
+
+  /// Conversations not in Trash: the main conversation first, then the
+  /// others, most recently updated first.
+  List<Conversation> get activeChannels {
+    final list = _channels.where((c) => !c.isTrashed).toList()
+      ..sort((a, b) {
+        if (_isMain(a) != _isMain(b)) return _isMain(a) ? -1 : 1;
+        return b.updatedAt.compareTo(a.updatedAt);
+      });
+    return List.unmodifiable(list);
+  }
+
+  /// Conversations in Trash, most recently trashed first.
+  List<Conversation> get trashedChannels {
+    final list = _channels.where((c) => c.isTrashed).toList()
+      ..sort((a, b) => b.trashedAt!.compareTo(a.trashedAt!));
+    return List.unmodifiable(list);
+  }
+
+  static bool _isMain(Conversation c) =>
+      c.channelId == Conversation.pistisaiChannelId;
   String? get selectedModel => _selectedModel;
   bool get isLoading => _isLoading;
+
+  /// True when stopping a reply really stops the agent in its runtime. When
+  /// false, [stopGeneration] only stops showing the reply and the runtime
+  /// may keep working. The label of the stop button follows this.
+  bool get canCancelRuntime => _harnessAdapter()?.capabilities.cancel ?? false;
   bool get isStreaming => _isStreaming;
   bool get hasConversations => _mainChannel != null;
   bool get isStorageReady => _storageReady;
@@ -186,18 +396,40 @@ class StreamingChatService extends ChangeNotifier {
   }
 
   /// Load the main channel from storage
-  Future<void> _loadConversations() async {
+  ///
+  /// With [rethrowErrors] a failed read throws and leaves the in-memory chat
+  /// as it was, instead of replacing it with a fresh welcome conversation
+  /// (which the next save would write over the stored history).
+  Future<void> _loadConversations({bool rethrowErrors = false}) async {
     try {
       final loaded = await _storageService.loadConversations();
 
       if (loaded.isNotEmpty) {
+        _channels
+          ..clear()
+          ..addAll(loaded);
         // Prefer the pistisai platform channel; ignore leftover main-channel
         // api_server test sessions so we never poll that harness id again.
         Conversation? existing;
-        for (final conversation in loaded) {
-          if (conversation.id == Conversation.pistisaiChannelId) {
-            existing = conversation;
-            break;
+        // The conversation open at the last run, when it is still there and
+        // not in Trash; otherwise the main one (#1186).
+        final selectedId = await _readSelectedChannelId();
+        if (selectedId != null) {
+          for (final conversation in loaded) {
+            if (conversation.channelId == selectedId &&
+                !conversation.isTrashed) {
+              existing = conversation;
+              break;
+            }
+          }
+        }
+        if (existing == null) {
+          for (final conversation in loaded) {
+            if (conversation.id == Conversation.pistisaiChannelId ||
+                conversation.channelId == Conversation.pistisaiChannelId) {
+              existing = conversation;
+              break;
+            }
           }
         }
         if (existing != null) {
@@ -219,16 +451,77 @@ class StreamingChatService extends ChangeNotifier {
       }
     } catch (e) {
       appLogger.error('[StreamingChat] Error loading conversations', error: e);
+      if (rethrowErrors) rethrow;
       _createWelcomeConversation();
     }
 
+    _hermesAdapterCache = null;
+    _runtimeSessions = await RuntimeSessionMap.load(
+      ConversationRuntimeSessionStore(
+        read: () => _mainChannel,
+        write: (updated) {
+          _mainChannel = updated;
+          _rememberChannel(updated);
+        },
+        readAll: () => _channels,
+        writeChannel: _rememberChannel,
+      ),
+    );
     _storageReady = true;
     notifyListeners();
+    unawaited(_importLegacyHermesHistoryOnce());
     unawaited(_syncSharedChannel());
   }
 
+  void _rememberChannel(Conversation updated) {
+    if (_mainChannel?.channelId == updated.channelId) {
+      _mainChannel = updated;
+    }
+    final index = _channels.indexWhere(
+      (conversation) => conversation.channelId == updated.channelId,
+    );
+    if (index == -1) {
+      _channels.add(updated);
+    } else {
+      _channels[index] = updated;
+    }
+  }
+
+  /// The harness adapter for the current streaming service: Hermes only
+  /// today. Null for other services, or before the session map is loaded.
+  HermesHarnessAdapter? _harnessAdapter() {
+    final service = _getStreamingService();
+    final sessions = _runtimeSessions;
+    if (service is! HermesStreamingService || sessions == null) return null;
+    final cached = _hermesAdapterCache;
+    if (cached != null && identical(cached.service, service)) return cached;
+    _wireToolApprovals(service);
+    return _hermesAdapterCache =
+        HermesHarnessAdapter(service, sessions: sessions, streamTurns: true);
+  }
+
+  /// Sends the tool approval requests of [service] to the approval gate, so a
+  /// person answers them in the chat (#1188). Without the gate the service
+  /// keeps no sink and denies every request.
+  void _wireToolApprovals(HermesStreamingService service) {
+    if (!di.serviceLocator.isRegistered<ApprovalGateService>()) {
+      service.approvalSink = null;
+      _toolApprovals = null;
+      return;
+    }
+    final coordinator = _toolApprovals = ToolApprovalCoordinator(
+      gate: di.serviceLocator<ApprovalGateService>(),
+      respond: service.respondApproval,
+      audit: () => di.serviceLocator.isRegistered<AgentActionAuditService>()
+          ? di.serviceLocator<AgentActionAuditService>()
+          : null,
+      agentName: connectedAgentDisplayName,
+    );
+    service.approvalSink = coordinator;
+  }
+
   void _startSharedChannelSync() {
-    _sharedChannelTimer ??= Timer.periodic(const Duration(seconds: 8), (_) {
+    _sharedChannelTimer ??= Timer.periodic(const Duration(seconds: 60), (_) {
       unawaited(_syncSharedChannel());
     });
   }
@@ -249,8 +542,10 @@ class StreamingChatService extends ChangeNotifier {
     return _transcriptImportFloor;
   }
 
-  /// Replace the on-screen thread with the harness transcript so every
-  /// device shows the same conversation.
+  /// Add runtime transcript rows (other devices, proactive messages) that
+  /// the local thread does not have yet. Local history is never replaced or
+  /// removed (#1065). The harness adapter keeps the channel's runtime
+  /// session mapping up to date; it is saved with the conversation.
   Future<void> _syncSharedChannel() async {
     // A send is in flight until its stream completes/errors. sendMessage()
     // clears _isStreaming in its finally block right after subscribing, so
@@ -262,16 +557,29 @@ class StreamingChatService extends ChangeNotifier {
         _mainChannel == null) {
       return;
     }
-    final service = _getStreamingService();
-    if (service is! HermesStreamingService) return;
+    final HarnessAdapter? adapter = _harnessAdapter();
+    if (adapter == null) return;
 
     _syncingSharedChannel = true;
     try {
-      final fetched = await service.fetchSessionMessages(_mainChannel!.id);
+      final channelId = _mainChannel!.channelId;
+      final sessionsBefore = _mainChannel!.runtimeSessions;
       final floor = await _loadTranscriptImportFloor();
-      final harness = fetched == null
-          ? null
-          : transcriptAfterImportFloor(fetched, floor);
+      List<Message>? harness;
+      try {
+        final history = await adapter.fetchHistory(channelId, since: floor);
+        harness = [
+          for (final row in history) messageFromHarness(row, adapter.harnessId),
+        ];
+      } on HarnessUnavailableException {
+        harness = null;
+      }
+      if (_disposed) return;
+      final mappingChanged = _mainChannel != null &&
+          !mapEquals(sessionsBefore, _mainChannel!.runtimeSessions);
+      if (mappingChanged && (harness == null || harness.isEmpty)) {
+        await _saveConversationsAsync();
+      }
       if (harness == null ||
           _mainChannel == null ||
           _isStreaming ||
@@ -284,13 +592,16 @@ class StreamingChatService extends ChangeNotifier {
         return;
       }
       _setChannelSyncError(null);
-      final merged = mergeHarnessTranscript(
+      final merged = appendRuntimeTranscript(
         local: _mainChannel!.messages,
-        harness: harness,
+        runtime: harness,
       );
-      if (_sameMessages(merged, _mainChannel!.messages)) return;
+      if (!merged.changed) {
+        if (mappingChanged) await _saveConversationsAsync();
+        return;
+      }
       _mainChannel = _mainChannel!.copyWith(
-        messages: merged,
+        messages: merged.messages,
         updatedAt: DateTime.now(),
       );
       _applyAgentNameToMainChannel(persist: false);
@@ -305,16 +616,6 @@ class StreamingChatService extends ChangeNotifier {
     if (_channelSyncError == error) return;
     _channelSyncError = error;
     notifyListeners();
-  }
-
-  bool _sameMessages(List<Message> left, List<Message> right) {
-    if (left.length != right.length) return false;
-    for (int i = 0; i < left.length; i++) {
-      if (left[i].id != right[i].id || left[i].content != right[i].content) {
-        return false;
-      }
-    }
-    return true;
   }
 
   /// Create a welcome conversation when no conversations exist
@@ -342,6 +643,7 @@ class StreamingChatService extends ChangeNotifier {
     );
 
     _mainChannel = _mainChannel!.addMessage(welcomeMessage);
+    _rememberChannel(_mainChannel!);
 
     // Save the welcome conversation
     _saveConversations();
@@ -354,10 +656,27 @@ class StreamingChatService extends ChangeNotifier {
     });
   }
 
-  Future<void> _saveConversationsAsync() async {
+  /// True between [prepareForRestore] and the end of the reload that follows
+  /// a restore: the store is being replaced, so the in-memory chat must not
+  /// be written over it.
+  bool _savesPaused = false;
+  final Set<Future<void>> _pendingSaves = {};
+
+  Future<void> _saveConversationsAsync() {
+    if (_savesPaused) {
+      appLogger.info('[StreamingChat] Save skipped: a restore is in progress');
+      return Future<void>.value();
+    }
+    final save = _writeConversations();
+    _pendingSaves.add(save);
+    return save.whenComplete(() => _pendingSaves.remove(save));
+  }
+
+  Future<void> _writeConversations() async {
     if (_mainChannel == null) return;
+    _rememberChannel(_mainChannel!);
     try {
-      await _storageService.saveConversations([_mainChannel!]);
+      await _storageService.saveConversations(List.of(_channels));
     } catch (e) {
       appLogger.error('[StreamingChat] Chat history not saved', error: e);
       if (!_historyNotSaved) {
@@ -380,21 +699,239 @@ class StreamingChatService extends ChangeNotifier {
     );
   }
 
-  /// Stay on the shared harness conversation.
-  ///
-  /// `/new` and `/reset` used to clear this device's copy. That made each
-  /// device look like it had its own chat. The harness session is the
-  /// conversation, so these commands reload it instead of starting another.
+  /// Opens a new topic channel. The previous channel and its messages stay
+  /// in the hub store (#1067).
   void resetContext() {
+    unawaited(startNewChannel());
+  }
+
+  /// Creates a topic channel and shows it.
+  Future<void> startNewChannel() async {
+    if (_mainChannel != null) _rememberChannel(_mainChannel!);
+    final created = newTopicChannel(model: _selectedModel);
+    _channels.add(created);
+    _mainChannel = created;
+    _channelSyncError = null;
+    await _saveConversationsAsync();
+    await _saveSelectedChannelId(created.channelId);
+    notifyListeners();
+  }
+
+  // --- Conversation list, Trash and purge (#1186) --------------------------
+
+  Future<String?> _readSelectedChannelId() async {
+    try {
+      return await _storageService.channelStore?.selectedChannelId();
+    } catch (e) {
+      appLogger.error('[StreamingChat] Could not read selection', error: e);
+      return null;
+    }
+  }
+
+  Future<void> _saveSelectedChannelId(String channelId) async {
+    if (_savesPaused) return;
+    try {
+      await _storageService.channelStore?.saveSelectedChannelId(channelId);
+    } catch (e) {
+      appLogger.error('[StreamingChat] Could not save selection', error: e);
+    }
+  }
+
+  Conversation? _findChannel(String channelId) {
+    for (final c in _channels) {
+      if (c.channelId == channelId) return c;
+    }
+    return null;
+  }
+
+  /// Shows [channelId] and remembers it for the next start. False when it is
+  /// unknown, in Trash, or a reply is still arriving.
+  Future<bool> openChannel(String channelId) async {
+    final target = _findChannel(channelId);
+    if (target == null || target.isTrashed) return false;
+    if (_isStreaming || _isLoading || _currentStreamingMessageId.isNotEmpty) {
+      return false;
+    }
+    if (_mainChannel?.channelId == channelId) return true;
+    if (_mainChannel != null) _rememberChannel(_mainChannel!);
+    _mainChannel = target;
+    _channelSyncError = null;
+    notifyListeners();
+    await _saveSelectedChannelId(channelId);
     unawaited(_syncSharedChannel());
+    return true;
+  }
+
+  /// Renames any conversation.
+  Future<void> renameChannel(String channelId, String title) async {
+    final trimmed = title.trim();
+    final target = _findChannel(channelId);
+    if (trimmed.isEmpty || target == null) return;
+    _rememberChannel(target.updateTitle(trimmed));
+    await _saveConversationsAsync();
+    notifyListeners();
+  }
+
+  /// Moves a conversation to Trash on this device. It can be restored. The
+  /// runtime's copy is not changed: Hermes has no Trash, so the transcript it
+  /// holds stays until a purge ends the session. The main conversation stays.
+  Future<TrashOutcome> moveToTrash(String channelId) async {
+    final target = _findChannel(channelId);
+    if (target == null || target.isTrashed) return TrashOutcome.notFound;
+    if (_isMain(target)) return TrashOutcome.notAllowed;
+    if (_mainChannel?.channelId == channelId) {
+      // Cannot move away while a reply is arriving in it.
+      if (!await openChannel(Conversation.pistisaiChannelId)) {
+        return TrashOutcome.notAllowed;
+      }
+    }
+    _rememberChannel(_findChannel(channelId)!.moveToTrash(DateTime.now()));
+    await _saveConversationsAsync();
+    notifyListeners();
+    return TrashOutcome.trashed;
+  }
+
+  /// Brings a conversation back from Trash.
+  Future<bool> restoreFromTrash(String channelId) async {
+    final target = _findChannel(channelId);
+    if (target == null || !target.isTrashed) return false;
+    _rememberChannel(target.restoreFromTrash());
+    await _saveConversationsAsync();
+    notifyListeners();
+    return true;
+  }
+
+  ApprovalGateService? _approvalGate() {
+    if (!di.serviceLocator.isRegistered<ApprovalGateService>()) return null;
+    return di.serviceLocator<ApprovalGateService>();
+  }
+
+  /// Permanently removes a conversation that is in Trash, after the user
+  /// approves it through [ApprovalGateService] (which writes the audit
+  /// entry). Removes its local rows, asks the runtime to end its own session
+  /// for the conversation, and reports what happened to that copy.
+  /// [approvalTitle] and [approvalSummary] are the localized texts shown in
+  /// the approval prompt.
+  Future<PurgeResult> purgeConversation(
+    String channelId, {
+    required String approvalTitle,
+    required String approvalSummary,
+    ApprovalGateService? gate,
+  }) async {
+    final target = _findChannel(channelId);
+    if (target == null) return const PurgeResult(PurgeStatus.notFound);
+    if (!target.isTrashed) return const PurgeResult(PurgeStatus.notInTrash);
+    final approvals = gate ?? _approvalGate();
+    if (approvals == null) {
+      return const PurgeResult(PurgeStatus.approvalUnavailable);
+    }
+    final decision = await approvals.requestApproval(
+      approvals.createAction(
+        category: CriticalActionCategory.custom,
+        title: approvalTitle,
+        summary: approvalSummary,
+        details: {
+          'channelId': target.channelId,
+          'messages': target.messages.length,
+        },
+        workflowId: 'conversation.purge',
+        actionType: 'delete',
+        requiresApproval: true,
+      ),
+    );
+    if (decision.verdict != ApprovalVerdict.approved) {
+      return const PurgeResult(PurgeStatus.denied);
+    }
+
+    final runtime = await _endRuntimeCopy(target);
+    await _storageService.deleteConversation(target.id);
+    // The row key is the channel id; make sure it is gone for any id shape.
+    await _storageService.channelStore?.delete(target.channelId);
+    _channels.removeWhere((c) => c.channelId == channelId);
+    await _saveConversationsAsync();
+    notifyListeners();
+    return PurgeResult(PurgeStatus.purged, runtimeCopy: runtime);
+  }
+
+  Future<RuntimeCopyOutcome> _endRuntimeCopy(Conversation target) async {
+    if (target.runtimeSessions.isEmpty) return RuntimeCopyOutcome.none;
+    final adapter = _harnessAdapter();
+    if (adapter == null) return RuntimeCopyOutcome.notReached;
+    try {
+      await adapter.resetChannel(target.channelId);
+      return RuntimeCopyOutcome.ended;
+    } catch (e) {
+      appLogger.error('[StreamingChat] Runtime copy not ended', error: e);
+      return RuntimeCopyOutcome.notReached;
+    }
+  }
+
+  /// Ends the harness session for the channel on screen. Local messages stay.
+  Future<void> resetCurrentChannel() async {
+    final channel = _mainChannel;
+    if (channel == null) return;
+    final adapter = _harnessAdapter();
+    if (adapter != null) {
+      try {
+        await adapter.resetChannel(channel.channelId);
+      } on UnsupportedError {
+        await adapter.forgetRuntimeSession(channel.channelId);
+      }
+    }
+    _mainChannel = channel.addMessage(
+      Message.system(content: BrandCopy.channelResetNote),
+    );
+    await _saveConversationsAsync();
+    notifyListeners();
+  }
+
+  /// Copies the legacy Hermes pistisai transcript into the direct channel
+  /// once, skipping rows at or before a local wipe (#1067, Q2).
+  Future<void> _importLegacyHermesHistoryOnce() async {
+    final channel = _mainChannel;
+    final store = _storageService.channelStore;
+    if (channel == null ||
+        store == null ||
+        channel.channelId != Conversation.pistisaiChannelId) {
+      return;
+    }
+    if (await store.isHermesHistoryImported(channel.channelId)) return;
+    final service = _getStreamingService();
+    if (service is! HermesStreamingService) return;
+    final floor = await _loadTranscriptImportFloor();
+    final transcript = await service.fetchLegacyPistisaiTranscript();
+    final selected = legacyHistoryToImport(
+      alreadyImported: false,
+      transcript: transcript,
+      floor: floor,
+    );
+    if (selected == null) return;
+    if (selected.isNotEmpty && _mainChannel != null) {
+      final merged = appendRuntimeTranscript(
+        local: _mainChannel!.messages,
+        runtime: selected,
+      );
+      if (merged.changed) {
+        _mainChannel = _mainChannel!.copyWith(
+          messages: merged.messages,
+          updatedAt: DateTime.now(),
+        );
+        await _saveConversationsAsync();
+        notifyListeners();
+      }
+    }
+    await store.markHermesHistoryImported(channel.channelId);
   }
 
   /// Update conversation title
   void updateConversationTitle(Conversation conversation, String newTitle) {
-    if (_mainChannel == null || _mainChannel!.id != conversation.id) return;
-    _mainChannel = _mainChannel!.updateTitle(newTitle);
-    _saveConversations();
-    notifyListeners();
+    if (_mainChannel != null && _mainChannel!.id == conversation.id) {
+      _mainChannel = _mainChannel!.updateTitle(newTitle);
+      _saveConversations();
+      notifyListeners();
+      return;
+    }
+    unawaited(renameChannel(conversation.channelId, newTitle));
   }
 
   /// Set the selected model
@@ -415,9 +952,13 @@ class StreamingChatService extends ChangeNotifier {
     final trimmed = content.trim();
     if (trimmed.isEmpty || _mainChannel == null) return;
 
-    // Handle /new and /reset commands — same as Telegram DM
-    if (trimmed == '/new' || trimmed == '/reset') {
-      resetContext();
+    // Handle /new and /reset as channel operations (#1067).
+    if (channelCommandFor(trimmed) == ChannelCommand.newChannel) {
+      await startNewChannel();
+      return;
+    }
+    if (channelCommandFor(trimmed) == ChannelCommand.resetChannel) {
+      await resetCurrentChannel();
       return;
     }
 
@@ -471,8 +1012,23 @@ class StreamingChatService extends ChangeNotifier {
       _completedToolCalls.clear();
       _isAgentRunning = false;
 
-      // If the streaming service is Hermes, also listen to agent events
-      _subscribeToAgentEvents(streamingService);
+      // If the streaming service is Hermes, the adapter owns the turn.
+      final adapter = _harnessAdapter();
+      if (adapter != null) {
+        _setStreaming(true);
+        _streamingContentSubject.add('');
+        _streamingReasoningSubject.add('');
+        _activeToolCalls.clear();
+        _completedToolCalls.clear();
+        _isAgentRunning = false;
+        _subscribeToAgentEvents(streamingService);
+        await _sendViaAdapter(
+          adapter: adapter,
+          content: content.trim(),
+          model: streamingModel,
+        );
+        return;
+      }
 
       final conversationId = _mainChannel!.id;
       final messageStream = streamingService.streamResponse(
@@ -514,6 +1070,136 @@ class StreamingChatService extends ChangeNotifier {
     } finally {
       _setLoading(false);
       _setStreaming(false);
+    }
+  }
+
+  /// Stops the reply that is being written. The text received so far stays
+  /// in the chat, marked as stopped, and [isLoading] is false when this
+  /// returns; it does not wait for the runtime.
+  ///
+  /// With a runtime that can cancel ([canCancelRuntime]) the turn is also
+  /// stopped there. Otherwise only the display stops. No event of the turn
+  /// is applied after this call.
+  ///
+  /// Sending while a reply is written is not supported: the input stays
+  /// editable, the send button is off until the reply ends or is stopped.
+  void stopGeneration() {
+    if (!_isLoading) return;
+    final channelId = _mainChannel?.channelId;
+    final adapter = _harnessAdapter();
+    if (adapter != null && adapter.capabilities.cancel && channelId != null) {
+      unawaited(adapter.cancelTurn(channelId).catchError((Object error) {
+        appLogger.warning('[StreamingChat] Could not stop the turn: $error');
+      }));
+    }
+    _currentStreamSubscription?.cancel();
+    _currentStreamSubscription = null;
+    if (_currentStreamingMessageId.isNotEmpty) {
+      _finishStopped();
+    }
+    final turn = _adapterTurnDone;
+    if (turn != null && !turn.isCompleted) turn.complete();
+    _setLoading(false);
+  }
+
+  /// Ends the turn on screen with the text received so far, marked stopped.
+  void _finishStopped() {
+    final partial = _streamingContentSubject.value;
+    final toolCallsMeta = _serializeToolCalls(includeLive: false);
+    _setStreaming(false);
+    _isAgentRunning = false;
+    _removeStreamingPlaceholder();
+    _addMessageToCurrentConversation(Message.assistant(
+      content: partial,
+      model: _selectedModel ?? 'default',
+      metadata: {
+        'stopped': true,
+        if (toolCallsMeta.isNotEmpty) 'tool_calls': toolCallsMeta,
+      },
+    ));
+    _agentEventSubscription?.cancel();
+    _agentEventSubscription = null;
+    _streamingContentSubject.add('');
+    _streamingReasoningSubject.add('');
+    _currentStreamingMessageId = '';
+    _runCompletedOutput = '';
+    _activeToolCalls.clear();
+    _completedToolCalls.clear();
+  }
+
+  /// Sends one turn through the harness adapter and applies the events to
+  /// the on-screen message. Subscribes before [HarnessAdapter.sendTurn] so a
+  /// broadcast event is not missed.
+  Future<void> _sendViaAdapter({
+    required HermesHarnessAdapter adapter,
+    required String content,
+    required String model,
+  }) async {
+    final channelId = _mainChannel?.channelId;
+    if (channelId == null) return;
+    final done = Completer<void>();
+    _adapterTurnDone = done;
+    var sequence = 0;
+    final subscription = adapter.events(channelId).listen((event) {
+      // The turn is over (finished or stopped): apply nothing more.
+      if (done.isCompleted) return;
+      switch (event) {
+        case HarnessDelta(:final text):
+          _handleStreamingMessage(StreamingMessage.chunk(
+            id: _currentStreamingMessageId,
+            conversationId: channelId,
+            chunk: text,
+            sequence: sequence++,
+            model: model,
+          ));
+        case HarnessMessageCompleted(:final message):
+          if (_streamingContentSubject.value.isEmpty &&
+              message.content.isNotEmpty) {
+            _streamingContentSubject.add(message.content);
+          }
+          _handleStreamingComplete();
+          if (!done.isCompleted) done.complete();
+        case HarnessCancelled():
+          // Stopped from elsewhere: keep what was written, like a stop here.
+          _finishStopped();
+          if (!done.isCompleted) done.complete();
+        case HarnessError(:final code, :final message):
+          _handleStreamingError(message ?? code.name);
+          if (!done.isCompleted) done.complete();
+        case HarnessToolStarted(:final toolName):
+          _handleAgentEvent(AgentToolStarted(
+            runId: channelId,
+            timestamp: DateTime.now().millisecondsSinceEpoch / 1000,
+            tool: toolName,
+          ));
+        case HarnessToolFinished(:final toolName, :final failed):
+          _handleAgentEvent(AgentToolCompleted(
+            runId: channelId,
+            timestamp: DateTime.now().millisecondsSinceEpoch / 1000,
+            tool: toolName,
+            duration: 0,
+            isError: failed,
+          ));
+        case HarnessApprovalRequested():
+          // The approval gate shows it in the chat; the service answers.
+          break;
+      }
+    });
+    try {
+      // Race the turn against a stop, so a stop returns control at once
+      // even while the adapter still waits for the runtime.
+      await Future.any<void>([
+        adapter.sendTurn(channelId, content),
+        done.future,
+      ]);
+      if (!done.isCompleted) {
+        await done.future.timeout(const Duration(minutes: 10));
+      }
+    } on TimeoutException catch (error) {
+      if (!done.isCompleted) _handleStreamingError(error);
+    } finally {
+      if (identical(_adapterTurnDone, done)) _adapterTurnDone = null;
+      await subscription.cancel();
     }
   }
 
@@ -687,7 +1373,7 @@ class StreamingChatService extends ChangeNotifier {
           tool: tool,
           preview: preview,
           outcome: AgentAuditOutcome.success,
-          authorizationStatus: AgentAuditAuthorization.autoAllowed,
+          authorization: _toolAuthorization(tool, completed: false),
         ));
         notifyListeners();
 
@@ -719,7 +1405,7 @@ class StreamingChatService extends ChangeNotifier {
           outcome: isError
               ? AgentAuditOutcome.failure
               : AgentAuditOutcome.success,
-          authorizationStatus: AgentAuditAuthorization.autoAllowed,
+          authorization: _toolAuthorization(tool, completed: true),
           details: {'duration_seconds': duration, 'is_error': isError},
         ));
         notifyListeners();
@@ -973,7 +1659,8 @@ class StreamingChatService extends ChangeNotifier {
           (m) =>
               m.role != MessageRole.system &&
               m.status == MessageStatus.sent &&
-              !m.isStreaming,
+              !m.isStreaming &&
+              !(m.metadata?['stopped'] == true && m.content.isEmpty),
         )
         .map(
           (m) => {
@@ -996,16 +1683,71 @@ class StreamingChatService extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Clear all conversations (same as reset)
+  /// Clear every channel from memory and from the store.
   void clearAllConversations() {
     _cancelCurrentStream();
-    resetContext();
-    _storageService.clearAllConversations().catchError((e) {
-      appLogger.error(
-        '[StreamingChat] Error clearing conversations from storage',
-        error: e,
-      );
-    });
+    _channels.clear();
+    _mainChannel = null;
+    unawaited(() async {
+      try {
+        await _storageService.clearAllConversations();
+      } catch (e) {
+        appLogger.error(
+          '[StreamingChat] Error clearing conversations from storage',
+          error: e,
+        );
+      }
+      _createWelcomeConversation();
+    }());
+    notifyListeners();
+  }
+
+  /// Reload every channel from the local store after an agent backup was
+  /// restored, without a restart. Stops a running stream first (its partial
+  /// answer belongs to the replaced conversation), then reads the store
+  /// through the same load path as startup and notifies listeners.
+  ///
+  /// Throws when the store cannot be read; the previous in-memory chat is
+  /// then left untouched, chat saves stay paused so it cannot overwrite the
+  /// restored rows, and the caller reports that a restart is needed.
+  Future<void> reloadAfterRestore() async {
+    await _reloadAfterRestore();
+    // Only after a successful reload. If it failed, the restored rows on disk
+    // are the truth and the in-memory chat is stale, so saves stay paused
+    // until the app restarts (the flag is in memory only, never persisted).
+    _savesPaused = false;
+  }
+
+  /// Call before an agent restore writes anything: stops the running stream,
+  /// pauses every chat save and waits for saves already in flight, so the old
+  /// in-memory chat cannot overwrite restored data. Pairs with
+  /// [reloadAfterRestore], or [cancelRestore] when the restore fails.
+  Future<void> prepareForRestore() async {
+    _savesPaused = true;
+    _cancelCurrentStream();
+    while (_pendingSaves.isNotEmpty) {
+      await Future.wait(List.of(_pendingSaves).map(
+        (save) => save.catchError((Object _) {}),
+      ));
+    }
+  }
+
+  /// The restore failed: keep the in-memory chat and allow saves again.
+  void cancelRestore() {
+    _savesPaused = false;
+  }
+
+  Future<void> _reloadAfterRestore() async {
+    _cancelCurrentStream();
+    _runCompletedOutput = '';
+    _currentStreamingMessageId = '';
+    _isLoading = false;
+    _channelSyncError = null;
+    // The restore may have moved the import floor forward.
+    _transcriptImportFloor = null;
+    _transcriptImportFloorLoaded = false;
+    await _loadConversations(rethrowErrors: true);
+    _historyNotSaved = false;
     notifyListeners();
   }
 
@@ -1033,6 +1775,22 @@ class StreamingChatService extends ChangeNotifier {
     _isLoading = false;
     _channelSyncError = null;
 
+    // The wiped conversation's runtime session mapping goes with it. The
+    // runtime still holds its copy of the chat, so the import floor above
+    // keeps those older rows from coming back when it is resolved again.
+    final wiped = _mainChannel;
+    final adapter = _harnessAdapter();
+    if (adapter != null && wiped != null) {
+      // Clears the service's mapping at once; the map entry is dropped right
+      // after, on the fresh channel below, which has none to save.
+      unawaited(adapter.forgetRuntimeSession(wiped.channelId));
+    } else {
+      final service = _getStreamingService();
+      if (service is HermesStreamingService) {
+        service.clearRuntimeSession(Conversation.pistisaiChannelId);
+      }
+    }
+
     final availableModels = _connectionManager.availableModels;
     final modelToUse = _selectedModel ??
         (availableModels.isNotEmpty ? availableModels.first : 'default');
@@ -1046,8 +1804,46 @@ class StreamingChatService extends ChangeNotifier {
     ).addMessage(
       Message.system(content: BrandCopy.chatWelcome),
     );
+    _channels
+      ..clear()
+      ..add(_mainChannel!);
     notifyListeners();
     await TranscriptImportFloorStore.write(wipedAt);
+  }
+
+  /// Who authorized a tool call, for its audit rows (#1188).
+  ///
+  /// A tool the plugin sends to a person is never `auto_allowed`: it takes the
+  /// person's recorded decision, or `pending` with nobody named when none was
+  /// recorded. Other tools run without a gate decision.
+  _ToolAuthorization _toolAuthorization(String tool, {required bool completed}) {
+    if (!CriticalTools.needsApproval(tool)) {
+      return const _ToolAuthorization(
+        AgentAuditAuthorization.autoAllowed,
+        'none',
+      );
+    }
+    if (!completed) {
+      return const _ToolAuthorization(
+        AgentAuditAuthorization.pending,
+        null,
+        {'approval': 'awaiting_decision'},
+      );
+    }
+    final record = _toolApprovals?.takeRecord(tool);
+    if (record == null) {
+      return const _ToolAuthorization(
+        AgentAuditAuthorization.pending,
+        null,
+        {'approval': 'none_recorded'},
+      );
+    }
+    return _ToolAuthorization(
+      record.approved
+          ? AgentAuditAuthorization.authorized
+          : AgentAuditAuthorization.denied,
+      'user',
+    );
   }
 
   Future<void> _recordToolAudit({
@@ -1055,7 +1851,7 @@ class StreamingChatService extends ChangeNotifier {
     required String tool,
     String? preview,
     required String outcome,
-    required String authorizationStatus,
+    required _ToolAuthorization authorization,
     Map<String, dynamic>? details,
   }) async {
     try {
@@ -1066,14 +1862,14 @@ class StreamingChatService extends ChangeNotifier {
         dataTouched: preview == null || preview.isEmpty
             ? 'tool:$tool'
             : 'tool:$tool:$preview',
-        authorizationStatus: authorizationStatus,
+        authorizationStatus: authorization.status,
         outcome: outcome,
         agentId: connectedAgentDisplayName(),
-        // Auto-allowed tool calls have no gate decision, so no human authorized them.
-        authorizedBy: authorizationStatus == AgentAuditAuthorization.autoAllowed ? 'none' : 'user',
+        authorizedBy: authorization.authorizedBy,
         details: {
           'tool': tool,
           if (preview != null) 'preview': preview,
+          ...?authorization.details,
           ...?details,
         },
       );
@@ -1085,6 +1881,7 @@ class StreamingChatService extends ChangeNotifier {
   @override
   void dispose() {
     appLogger.debug('[StreamingChat] Disposing service');
+    _disposed = true;
 
     _sharedChannelTimer?.cancel();
     _cancelCurrentStream();
@@ -1110,11 +1907,22 @@ class StreamingChatService extends ChangeNotifier {
   }
 
   void _applyAgentNameToMainChannel({bool persist = true}) {
-    if (_mainChannel == null) return;
+    // Only the main conversation carries the agent's name; a topic keeps its
+    // own title.
+    if (_mainChannel == null || !_isMain(_mainChannel!)) return;
     final name = connectedAgentDisplayName();
     if (_mainChannel!.title == name) return;
     _mainChannel = _mainChannel!.updateTitle(name);
     if (persist) _saveConversations();
     notifyListeners();
   }
+}
+
+/// Audit fields for who authorized one tool call.
+class _ToolAuthorization {
+  const _ToolAuthorization(this.status, this.authorizedBy, [this.details]);
+
+  final String status;
+  final String? authorizedBy;
+  final Map<String, dynamic>? details;
 }

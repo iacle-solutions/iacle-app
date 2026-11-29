@@ -18,6 +18,7 @@ export default {
     '**/test/api-backend/admin-body-validation-2.test.js',
     '**/test/api-backend/route-body-validation.test.js',
     '**/test/api-backend/cloud-connector.test.js',
+    '**/test/api-backend/relay-device-owner-1155.test.js',
     '**/test/api-backend/webhook-rate-limiting.test.js',
     '**/test/api-backend/sandbox-service.test.js',
     // Regression tests added by the #846, #847 and #807 security fixes.
@@ -45,6 +46,23 @@ export default {
     '**/test/api-backend/client-logs-bounds.test.js',
     '**/test/api-backend/user-data-purge.test.js',
     '**/test/api-backend/mask-email-logs.test.js',
+    // Follow-up for #1022: auth-service email masking and security_events
+    // details (no user_id column; cleared on hard delete).
+    '**/test/api-backend/security-event-details.test.js',
+    // #1058: the Access subject column is users.access_subject (migration 029).
+    '**/test/api-backend/access-subject-column-1058.test.js',
+    '**/test/api-backend/auth-access-identity.test.js',
+    // #1022: 90-day audit/security-event retention purge and self-service
+    // account deletion (hard purge, explicit confirmation).
+    '**/test/api-backend/retention-purge.test.js',
+    '**/test/api-backend/account-deletion.test.js',
+    // Sentry beforeSend removes credential headers, cookies and token
+    // query params from server-side error reports.
+    '**/test/api-backend/sentry-scrub.test.js',
+    // #1122: read-only backup status, admin only, no paths or credentials.
+    '**/test/api-backend/backup-status-1122.test.js',
+    // #1122: backup status persists across restarts and records failures.
+    '**/test/api-backend/backup-status-persistence-1122.test.js',
   ],
   testPathIgnorePatterns: [
     ...base.testPathIgnorePatterns,

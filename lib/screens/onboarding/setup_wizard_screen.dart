@@ -6,11 +6,14 @@ import 'package:go_router/go_router.dart';
 import 'package:pistisai/services/onboarding/setup_wizard_service.dart';
 import 'package:pistisai/utils/logger.dart';
 import 'package:pistisai/screens/onboarding/steps/welcome_step.dart';
+import 'package:pistisai/services/hardware/hardware_capability_service.dart';
+import 'package:pistisai/di/locator.dart' show serviceLocator;
 import 'package:pistisai/screens/onboarding/steps/tailscale_discovery_step.dart';
 import 'package:pistisai/screens/onboarding/steps/hermes_location_step.dart';
 import 'package:pistisai/screens/onboarding/steps/hermes_url_step.dart';
 import 'package:pistisai/screens/onboarding/steps/connection_test_step.dart';
 import 'package:pistisai/screens/onboarding/steps/hermes_bot_step.dart';
+import 'package:pistisai/screens/onboarding/steps/access_profile_step.dart';
 import 'package:pistisai/screens/onboarding/steps/completion_step.dart';
 
 /// Setup Wizard Screen
@@ -155,7 +158,12 @@ class _SetupWizardScreenState extends State<SetupWizardScreen> {
     HermesLocation? hermesLocation,
   ) {
     final steps = <Widget>[
-      const WelcomeStep(),
+      WelcomeStep(
+        capabilityService:
+            serviceLocator.isRegistered<HardwareCapabilityService>()
+                ? serviceLocator.get<HardwareCapabilityService>()
+                : null,
+      ),
       const HermesLocationStep(),
     ];
     if (method == ConnectionMethod.hermes &&
@@ -169,6 +177,7 @@ class _SetupWizardScreenState extends State<SetupWizardScreen> {
     if (hermesLocation == HermesLocation.local) {
       steps.add(const HermesBotStep());
     }
+    steps.add(const AccessProfileStep());
     steps.add(const CompletionStep());
     return steps;
   }

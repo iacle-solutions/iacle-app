@@ -13,6 +13,8 @@ import 'package:pistisai/services/setup_status_service.dart';
 import 'package:pistisai/services/provider_configuration_manager.dart';
 import 'package:pistisai/models/provider_configuration.dart';
 import 'package:pistisai/services/settings_preference_service.dart';
+import 'package:pistisai/services/access_profiles/access_profile.dart';
+import 'package:pistisai/services/access_profiles/access_profile_applier.dart';
 
 /// Connection method selection
 enum ConnectionMethod {
@@ -39,7 +41,7 @@ class WizardState {
   final List<TailscaleDevice> tailscaleDevices;
   final String? customUrl;
   final ProviderInfo? selectedProvider;
-  final String? gatewayPassword; // OpenClaw Gateway password/token
+  final String? gatewayPassword; // Gateway password/token (no step sets it yet)
   final String? hermesUrl; // Hermes Agent URL
   final String? hermesApiKey; // Hermes API key (auto-discovered)
   final HermesEndpointKind? detectedHermesKind;
@@ -99,8 +101,9 @@ class WizardState {
       gatewayPassword: gatewayPassword ?? this.gatewayPassword,
       hermesUrl:
           identical(hermesUrl, _unset) ? this.hermesUrl : hermesUrl as String?,
-      hermesApiKey:
-          identical(hermesApiKey, _unset) ? this.hermesApiKey : hermesApiKey as String?,
+      hermesApiKey: identical(hermesApiKey, _unset)
+          ? this.hermesApiKey
+          : hermesApiKey as String?,
       detectedHermesKind: identical(detectedHermesKind, _unset)
           ? this.detectedHermesKind
           : detectedHermesKind as HermesEndpointKind?,
@@ -132,6 +135,7 @@ enum _HermesStepKind {
   hermesUrl,
   connectionTest,
   hermesBot,
+  accessProfile,
   completion,
 }
 
@@ -148,7 +152,8 @@ class SetupWizardService extends ChangeNotifier {
   final HermesLocalAgentApi? _localAgentApi;
   final HermesBotInstallService? _botInstaller;
 
-  WizardState _state = const WizardState(selectedMethod: ConnectionMethod.hermes);
+  WizardState _state =
+      const WizardState(selectedMethod: ConnectionMethod.hermes);
   Timer? _testTimeoutTimer;
   bool _setupCompleted = false; // Track if setup was completed this session
   bool _hermesAgentApiConnected = false;
@@ -197,6 +202,30 @@ class SetupWizardService extends ChangeNotifier {
       return false;
     }
     return steps[index] == _HermesStepKind.hermesBot;
+  }
+
+  AccessProfileDraft? _accessDraft;
+  AccessApplyResult? _accessResult;
+
+  /// The profile the user is choosing in the access step. Starts from the
+  /// first profile and carries no consent.
+  AccessProfileDraft get accessDraft => _accessDraft ??=
+      AccessProfileDraft.fromProfile(AccessProfileCatalog.configured().first);
+
+  /// What applying the access profile did. Null until the user applied it.
+  AccessApplyResult? get accessApplyResult => _accessResult;
+
+  void setAccessDraft(AccessProfileDraft draft) {
+    _accessDraft = draft;
+    // A changed draft has not been applied yet.
+    _accessResult = null;
+    notifyListeners();
+  }
+
+  void setAccessApplyResult(AccessApplyResult result) {
+    _accessResult = result;
+    _state = _state.copyWith(errorMessage: null);
+    notifyListeners();
   }
 
   /// The package step is shown only for a Hermes install on this machine.
@@ -336,9 +365,8 @@ class SetupWizardService extends ChangeNotifier {
           location == HermesLocation.local ? _state.hermesApiKey : null,
       selectedProvider:
           location == HermesLocation.local ? _state.selectedProvider : null,
-      tailscaleDevices: location == HermesLocation.local
-          ? const []
-          : _state.tailscaleDevices,
+      tailscaleDevices:
+          location == HermesLocation.local ? const [] : _state.tailscaleDevices,
       errorMessage: null,
       lastBotInstall: null,
     );
@@ -405,6 +433,11 @@ class SetupWizardService extends ChangeNotifier {
           return 'Choose Hermes Agent before continuing.';
         }
         return _state.errorMessage ?? hermesUnreachableMessage;
+      case _HermesStepKind.accessProfile:
+        if (_accessResult == null) {
+          return 'Apply your access settings before continuing.';
+        }
+        return null;
       default:
         return null;
     }
@@ -520,7 +553,8 @@ class SetupWizardService extends ChangeNotifier {
           .get(Uri.parse('$baseUrl/health'))
           .timeout(const Duration(seconds: 5));
       if (response.statusCode == 200) {
-        appLogger.info('[SetupWizard] Direct health check found Hermes at $baseUrl');
+        appLogger
+            .info('[SetupWizard] Direct health check found Hermes at $baseUrl');
         return ProviderInfo(
           id: 'hermes_discovered',
           type: ProviderType.hermes,
@@ -604,7 +638,8 @@ class SetupWizardService extends ChangeNotifier {
           : null;
       final ConnectionTestResult result;
       if (_state.selectedMethod == ConnectionMethod.hermes) {
-        HermesEndpointResolution resolution = await _hermesResolver.classify(url);
+        HermesEndpointResolution resolution =
+            await _hermesResolver.classify(url);
         if (!resolution.isAgentApi &&
             _state.hermesLocation != HermesLocation.tailscale &&
             _localAgentApi != null) {
@@ -756,8 +791,8 @@ class SetupWizardService extends ChangeNotifier {
       return null;
     }
 
-    appLogger.info(
-        '[SetupWizard] No Hermes API key found — generating a new one');
+    appLogger
+        .info('[SetupWizard] No Hermes API key found — generating a new one');
     final generated = _generateApiKey();
     _state = _state.copyWith(hermesApiKey: generated);
     notifyListeners();
@@ -832,7 +867,6 @@ class SetupWizardService extends ChangeNotifier {
 
       await _persistRuntimeSelection(providerUrl);
 
-
       // Mark setup as complete
       // Hardcoded local_user as auth service is not currently integrated in wizard
       const userId = _localUserId;
@@ -890,7 +924,6 @@ class SetupWizardService extends ChangeNotifier {
     }
   }
 
-
   /// Clear error message
   void clearError() {
     _state = _state.copyWith(errorMessage: null);
@@ -939,6 +972,7 @@ class SetupWizardService extends ChangeNotifier {
     if (_state.hermesLocation == HermesLocation.local) {
       kinds.add(_HermesStepKind.hermesBot);
     }
+    kinds.add(_HermesStepKind.accessProfile);
     kinds.add(_HermesStepKind.completion);
     return kinds;
   }
