@@ -1,12 +1,10 @@
 # IAClé
 
-IAClé is PistisAI renamed for the Québec market: the same software and codebase, with IAClé branding and deployment targets. [Français](README.md)
+**IAClé installs an intelligent assistant on the client's computer or on a dedicated mini-PC.**
+
+[Français](README.md)
 
 > This English page is a secondary translation. The French `README.md` is the source.
-
-![Desktop interface](docs/assets/screenshots/desktop-main-hub.png)
-
-*Screenshots show an in-development build of the shared codebase (`v1.6.0+641`). IAClé branding and the final interface are still being prepared.*
 
 > **Status: in development, pre-launch.** No customers to date. Several core features are still being hardened. See [Known rough edges](#known-rough-edges).
 
@@ -39,6 +37,22 @@ Hermes is the primary runtime. OpenClaw and compatible gateways also work. Ollam
 
 Site: [iacle.app](https://iacle.app). Published binaries: [GitHub Releases](https://github.com/iacle-solutions/iacle-app/releases/latest).
 
+## How it fits together
+
+```mermaid
+flowchart LR
+    A[Client workstation or mini-PC] --> B[Hermes]
+    B --> C[Client devices]
+    B --> D[Permitted tools]
+    B --> E[Local providers]
+    C --> F[Private tunnel]
+    D --> F
+    E --> F
+    F --> G[Approved client services]
+```
+
+The private network runs through Cloudflare Access, Tailscale or the client's VPN. The agent reaches a service only after consent and provider review.
+
 ## Documentation map
 
 | Node | Content |
@@ -64,6 +78,8 @@ Report a vulnerability privately through [GitHub security advisories](https://gi
 
 ## Known rough edges
 
+These items are tracked openly in the upstream repository and are not ready:
+
 - [Local model capability must not treat system RAM as VRAM](https://github.com/pistisAI/pistisai-app/issues/1220)
 - [Welcome wizard does not adapt to short viewports](https://github.com/pistisAI/pistisai-app/issues/1225)
 - [Wizard still promotes the experimental avatar](https://github.com/pistisAI/pistisai-app/issues/1227)
@@ -71,4 +87,6 @@ Report a vulnerability privately through [GitHub security advisories](https://gi
 
 ## Contribution and licence
 
-This repository is a synchronized fork of PistisAI: documentation and assets only, no brand-specific code ([issue #26](https://github.com/iacle-solutions/iacle-app/issues/26)). See [LICENSE](LICENSE).
+This repository is a synchronized fork: documentation and assets only, no brand-specific code ([issue #26](https://github.com/iacle-solutions/iacle-app/issues/26)). See [LICENSE](LICENSE).
+
+IAClé interface screenshots will be added when a working IAClé environment is available. Until then, the diagrams and tables above are the reference visuals.
