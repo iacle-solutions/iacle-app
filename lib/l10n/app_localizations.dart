@@ -5030,18 +5030,6 @@ abstract class AppLocalizations {
   /// **'Hermes Agent on this device or over Tailscale'**
   String get welcomeFeatureRuntimesDescription;
 
-  /// No description provided for @welcomeFeatureAvatar.
-  ///
-  /// In en, this message translates to:
-  /// **'Evolving Avatar'**
-  String get welcomeFeatureAvatar;
-
-  /// No description provided for @welcomeFeatureAvatarDescription.
-  ///
-  /// In en, this message translates to:
-  /// **'Personalized AI companion'**
-  String get welcomeFeatureAvatarDescription;
-
   /// No description provided for @welcomeFeatureDesktopDescription.
   ///
   /// In en, this message translates to:
@@ -6686,6 +6674,24 @@ abstract class AppLocalizations {
   /// **'Approve once'**
   String get approvalApproveOnce;
 
+  /// Chat notice: an agent tool call that needed approval was refused because no one answered within the time limit (unattended request).
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody answered in time, so {tool} was refused and did not run.'**
+  String approvalNoticeTimedOut(String tool);
+
+  /// Chat notice: an agent tool call was refused without asking because the request did not say what it is for.
+  ///
+  /// In en, this message translates to:
+  /// **'{tool} was refused without asking you, because the app could not show what it would do. It did not run.'**
+  String approvalNoticeNotDescribed(String tool);
+
+  /// Chat notice: the run ended while an approval card was waiting, so the tool call was refused.
+  ///
+  /// In en, this message translates to:
+  /// **'The request for {tool} ended before you decided, so it was refused and did not run.'**
+  String approvalNoticeRunEnded(String tool);
+
   /// Banner chip when a critical action awaits approval.
   ///
   /// In en, this message translates to:
@@ -6989,7 +6995,7 @@ abstract class AppLocalizations {
   /// No description provided for @localModelGpuNote.
   ///
   /// In en, this message translates to:
-  /// **'GPU memory is detected for NVIDIA and AMD graphics cards. Apple Silicon GPUs share system memory, so for them only total memory counts. Intel and other GPUs are not detected.'**
+  /// **'Only harness evidence counts: Hermes loaded models or catalog GPU fit (not spill to system RAM), or a reachable Ollama, LM Studio, or llama.cpp server with a model already loaded. System memory alone and CPU-only inference do not count.'**
   String get localModelGpuNote;
 
   /// No description provided for @localModelCheckSufficientTitle.
@@ -7019,69 +7025,56 @@ abstract class AppLocalizations {
   /// No description provided for @localModelCheckUnknownTitle.
   ///
   /// In en, this message translates to:
-  /// **'Hardware check not available'**
+  /// **'Local model check not available'**
   String get localModelCheckUnknownTitle;
 
   /// No description provided for @localModelCheckUnknownBody.
   ///
   /// In en, this message translates to:
-  /// **'A local model needs about {recommendedGb} GB of memory. If this computer has less, the model can run on a local machine we provide.'**
-  String localModelCheckUnknownBody(int recommendedGb);
+  /// **'A local model needs harness evidence: a Hermes loaded model or GPU-fit catalog entry, or a loaded model in Ollama, LM Studio, or llama.cpp. If this computer has none of these, the model can run on a local machine we provide.'**
+  String get localModelCheckUnknownBody;
 
   /// No description provided for @localModelReasonUnsupportedPlatform.
   ///
   /// In en, this message translates to:
-  /// **'Hardware detection is not available on this platform.'**
+  /// **'Harness detection is not available on this platform.'**
   String get localModelReasonUnsupportedPlatform;
 
-  /// No description provided for @localModelReasonProbeFailed.
+  /// No description provided for @localModelReasonNoHarness.
   ///
   /// In en, this message translates to:
-  /// **'The hardware check did not return a result.'**
-  String get localModelReasonProbeFailed;
+  /// **'Not proven: no local model harness was detected. System memory ({memoryGb} GB) alone does not count.'**
+  String localModelReasonNoHarness(String memoryGb);
 
-  /// No description provided for @localModelReasonUnsupportedArchitecture.
+  /// No description provided for @localModelReasonHarnessEvidenceUnavailable.
   ///
   /// In en, this message translates to:
-  /// **'Processor architecture {architecture} is not supported for local models.'**
-  String localModelReasonUnsupportedArchitecture(String architecture);
+  /// **'Not proven: a local harness was found, but it exposed no loaded-model or fit evidence.'**
+  String get localModelReasonHarnessEvidenceUnavailable;
 
-  /// No description provided for @localModelReasonBelowMinimum.
+  /// No description provided for @localModelReasonHermesLoadedModel.
   ///
   /// In en, this message translates to:
-  /// **'Detected {memoryGb} GB of memory. A local model needs at least {minimumGb} GB, and {recommendedGb} GB is recommended.'**
-  String localModelReasonBelowMinimum(
-      String memoryGb, int minimumGb, int recommendedGb);
+  /// **'Qualified by Hermes: at least one managed local model is loaded.'**
+  String get localModelReasonHermesLoadedModel;
 
-  /// No description provided for @localModelReasonMiddleZone.
+  /// No description provided for @localModelReasonHermesCatalogGpuFit.
   ///
   /// In en, this message translates to:
-  /// **'Detected {memoryGb} GB of memory. Below {recommendedGb} GB, a local model only fits when a local model provider such as Ollama or LM Studio is already running on this computer.'**
-  String localModelReasonMiddleZone(String memoryGb, int recommendedGb);
+  /// **'Qualified by Hermes: the catalog reports a build that fits fully on GPU for this machine.'**
+  String get localModelReasonHermesCatalogGpuFit;
 
-  /// No description provided for @localModelReasonMiddleZoneProvider.
+  /// No description provided for @localModelReasonHermesCatalogSpillOnly.
   ///
   /// In en, this message translates to:
-  /// **'Detected {memoryGb} GB of memory and a running local model provider: {providers}.'**
-  String localModelReasonMiddleZoneProvider(String memoryGb, String providers);
+  /// **'Not proven: Hermes catalog builds for this machine spill to system RAM, which does not count as local-model capability.'**
+  String get localModelReasonHermesCatalogSpillOnly;
 
-  /// No description provided for @localModelReasonMiddleZoneGpu.
+  /// No description provided for @localModelReasonHermesCatalogNoFit.
   ///
   /// In en, this message translates to:
-  /// **'Detected {memoryGb} GB of memory and a GPU with {gpuMemoryGb} GB of video memory.'**
-  String localModelReasonMiddleZoneGpu(String memoryGb, String gpuMemoryGb);
-
-  /// No description provided for @localModelReasonMeetsRecommended.
-  ///
-  /// In en, this message translates to:
-  /// **'Detected {memoryGb} GB of memory ({architecture}).'**
-  String localModelReasonMeetsRecommended(String memoryGb, String architecture);
-
-  /// No description provided for @localModelReasonProviderReachable.
-  ///
-  /// In en, this message translates to:
-  /// **'Memory could not be read, but a local model provider is already running on this computer: {providers}.'**
-  String localModelReasonProviderReachable(String providers);
+  /// **'Not proven: Hermes catalog reports no build that fits this machine.'**
+  String get localModelReasonHermesCatalogNoFit;
 
   /// No description provided for @localModelArchitectureUnknown.
   ///
@@ -7089,11 +7082,23 @@ abstract class AppLocalizations {
   /// **'architecture not detected'**
   String get localModelArchitectureUnknown;
 
+  /// No description provided for @localModelReasonLoadedModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Qualified by a loaded model: {providers} is running with at least one model loaded.'**
+  String localModelReasonLoadedModel(String providers);
+
+  /// No description provided for @localModelReasonProviderNoModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Not proven: {providers} is running but reports no loaded model. System memory ({memoryGb} GB) alone does not count.'**
+  String localModelReasonProviderNoModel(String providers, String memoryGb);
+
   /// No description provided for @downloadLocalModelRequirement.
   ///
   /// In en, this message translates to:
-  /// **'Running a local model on the same computer needs about {recommendedGb} GB of memory. With less, the app can use a local machine we provide to run the model.'**
-  String downloadLocalModelRequirement(int recommendedGb);
+  /// **'Running a local model on the same computer needs harness evidence: a Hermes loaded model or GPU-fit catalog entry, or a loaded model in Ollama, LM Studio, or llama.cpp. Without that, the app can use a local machine we provide to run the model.'**
+  String get downloadLocalModelRequirement;
 
   /// No description provided for @connectorsTitle.
   ///
@@ -8660,6 +8665,192 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Cancel'**
   String get selfImprovementConfirmCancel;
+
+  /// No description provided for @configPageKnowledge.
+  ///
+  /// In en, this message translates to:
+  /// **'Business documents'**
+  String get configPageKnowledge;
+
+  /// No description provided for @configPageKnowledgeSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Folders you allow to be searched on this device'**
+  String get configPageKnowledgeSubtitle;
+
+  /// No description provided for @knowledgeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Business documents'**
+  String get knowledgeTitle;
+
+  /// No description provided for @knowledgeIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the folders the app may read. Only these folders are indexed, on this device. Remove a folder to delete its index.'**
+  String get knowledgeIntro;
+
+  /// No description provided for @knowledgeUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Not available in the web app. Open the desktop app to index local folders.'**
+  String get knowledgeUnsupported;
+
+  /// No description provided for @knowledgeAddFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Add folder'**
+  String get knowledgeAddFolder;
+
+  /// No description provided for @knowledgeNoFolders.
+  ///
+  /// In en, this message translates to:
+  /// **'No folder allowed yet. Nothing is read.'**
+  String get knowledgeNoFolders;
+
+  /// No description provided for @knowledgeReindexAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Re-index all'**
+  String get knowledgeReindexAll;
+
+  /// No description provided for @knowledgeReindexFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Re-index'**
+  String get knowledgeReindexFolder;
+
+  /// No description provided for @knowledgeRemoveFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get knowledgeRemoveFolder;
+
+  /// No description provided for @knowledgeFolderFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 file indexed} other{{count} files indexed}}'**
+  String knowledgeFolderFiles(int count);
+
+  /// No description provided for @knowledgeFolderChunks.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 passage} other{{count} passages}}'**
+  String knowledgeFolderChunks(int count);
+
+  /// No description provided for @knowledgeLastIndexed.
+  ///
+  /// In en, this message translates to:
+  /// **'Last file indexed: {when}'**
+  String knowledgeLastIndexed(String when);
+
+  /// No description provided for @knowledgeNeverIndexed.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing indexed yet'**
+  String get knowledgeNeverIndexed;
+
+  /// No description provided for @knowledgeLastRun.
+  ///
+  /// In en, this message translates to:
+  /// **'Last re-index: {indexed} new or changed, {unchanged} unchanged, {removed} removed, {skipped} skipped'**
+  String knowledgeLastRun(int indexed, int unchanged, int removed, int skipped);
+
+  /// No description provided for @knowledgeSearchKeyword.
+  ///
+  /// In en, this message translates to:
+  /// **'Search mode: keywords. Local embeddings are not turned on.'**
+  String get knowledgeSearchKeyword;
+
+  /// No description provided for @knowledgeSearchSemantic.
+  ///
+  /// In en, this message translates to:
+  /// **'Search mode: local embeddings.'**
+  String get knowledgeSearchSemantic;
+
+  /// No description provided for @knowledgeLimits.
+  ///
+  /// In en, this message translates to:
+  /// **'Plain text and Markdown files (.txt, .md) only, up to 1 MiB each and 2000 files per folder. Links that lead outside a folder are skipped.'**
+  String get knowledgeLimits;
+
+  /// No description provided for @knowledgePdfNotSupported.
+  ///
+  /// In en, this message translates to:
+  /// **'PDF files are not indexed yet.'**
+  String get knowledgePdfNotSupported;
+
+  /// No description provided for @knowledgeChatNotConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat does not use these documents yet, so no answer cites them yet.'**
+  String get knowledgeChatNotConnected;
+
+  /// No description provided for @knowledgeAddedFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder added. Re-index to read it.'**
+  String get knowledgeAddedFolder;
+
+  /// No description provided for @knowledgeAlreadyPermitted.
+  ///
+  /// In en, this message translates to:
+  /// **'This folder is already allowed.'**
+  String get knowledgeAlreadyPermitted;
+
+  /// No description provided for @knowledgeOverlaps.
+  ///
+  /// In en, this message translates to:
+  /// **'This folder overlaps a folder that is already allowed.'**
+  String get knowledgeOverlaps;
+
+  /// No description provided for @knowledgeFolderNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'That folder could not be found.'**
+  String get knowledgeFolderNotFound;
+
+  /// No description provided for @knowledgeAddNotAvailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Folders cannot be added on this platform.'**
+  String get knowledgeAddNotAvailable;
+
+  /// No description provided for @knowledgeRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder removed and its index deleted.'**
+  String get knowledgeRemoved;
+
+  /// No description provided for @knowledgeReindexFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Re-index failed: {error}'**
+  String knowledgeReindexFailed(String error);
+
+  /// No description provided for @knowledgeReindexing.
+  ///
+  /// In en, this message translates to:
+  /// **'Indexing...'**
+  String get knowledgeReindexing;
+
+  /// No description provided for @knowledgeRemoveConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove this folder?'**
+  String get knowledgeRemoveConfirmTitle;
+
+  /// No description provided for @knowledgeRemoveConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Its index on this device is deleted. The files themselves are not touched.'**
+  String get knowledgeRemoveConfirmBody;
+
+  /// No description provided for @knowledgeCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get knowledgeCancel;
 }
 
 class _AppLocalizationsDelegate
