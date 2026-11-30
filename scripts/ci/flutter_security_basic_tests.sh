@@ -12,6 +12,8 @@ flutter test \
   test/services/onboarding/mobile_connection_service_test.dart \
   test/screens/onboarding/mobile_connection_screen_test.dart \
   test/screens/onboarding/local_model_capability_card_test.dart \
+  test/screens/onboarding/setup_wizard_screen_test.dart \
+  test/screens/onboarding/welcome_step_test.dart \
   test/screens/onboarding/welcome_layout_test.dart \
   test/screens/onboarding/connection_test_step_hermes_default_test.dart \
   test/services/hardware/ \
@@ -40,6 +42,7 @@ flutter test \
   test/services/local_agent_data_portability_service_test.dart \
   test/services/agent_backup_service_test.dart \
   test/services/knowledge/ \
+  test/screens/settings/knowledge_settings_screen_test.dart \
   test/services/agent_backup_restore_refresh_test.dart \
   test/widgets/agent_backup_dialogs_test.dart \
   test/screens/config/agent_backup_restore_wiring_test.dart \

@@ -2918,12 +2918,6 @@ class AppLocalizationsFr extends AppLocalizations {
       'Hermes Agent sur cet appareil ou par Tailscale';
 
   @override
-  String get welcomeFeatureAvatar => 'Avatar évolutif';
-
-  @override
-  String get welcomeFeatureAvatarDescription => 'Compagnon IA personnalisé';
-
-  @override
   String get welcomeFeatureDesktopDescription =>
       'Automatisation de l\'interface';
 
@@ -3866,6 +3860,21 @@ class AppLocalizationsFr extends AppLocalizations {
   String get approvalApproveOnce => 'Approuver une fois';
 
   @override
+  String approvalNoticeTimedOut(String tool) {
+    return 'Personne n\'a répondu à temps : $tool a été refusé et ne s\'est pas exécuté.';
+  }
+
+  @override
+  String approvalNoticeNotDescribed(String tool) {
+    return '$tool a été refusé sans vous demander, car l\'application ne pouvait pas montrer ce qu\'il ferait. Il ne s\'est pas exécuté.';
+  }
+
+  @override
+  String approvalNoticeRunEnded(String tool) {
+    return 'La demande pour $tool s\'est terminée avant votre décision : elle a été refusée et ne s\'est pas exécutée.';
+  }
+
+  @override
   String get approvalPendingBanner => 'Approbation en attente';
 
   @override
@@ -4062,7 +4071,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get localModelGpuNote =>
-      'La mémoire GPU est détectée pour les cartes graphiques NVIDIA et AMD. Les GPU Apple Silicon partagent la mémoire système : seule la mémoire totale compte pour eux. Les GPU Intel et autres ne sont pas détectés.';
+      'Seules les preuves du harness comptent : modèles Hermes chargés ou entrée catalogue qui tient entièrement sur le GPU (pas de débordement en mémoire système), ou un serveur Ollama, LM Studio ou llama.cpp joignable avec un modèle déjà chargé. La mémoire système seule et l\'inférence CPU seule ne comptent pas.';
 
   @override
   String get localModelCheckSufficientTitle =>
@@ -4082,65 +4091,57 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get localModelCheckUnknownTitle =>
-      'Vérification du matériel non disponible';
+      'Vérification du modèle local non disponible';
 
   @override
-  String localModelCheckUnknownBody(int recommendedGb) {
-    return 'Un modèle local demande environ $recommendedGb Go de mémoire. Si cet ordinateur en a moins, le modèle peut fonctionner sur une machine locale que nous fournissons.';
-  }
+  String get localModelCheckUnknownBody =>
+      'Un modèle local demande une preuve du harness : un modèle Hermes chargé ou une entrée catalogue adaptée au GPU, ou un modèle chargé dans Ollama, LM Studio ou llama.cpp. Si cet ordinateur n\'a rien de cela, le modèle peut fonctionner sur une machine locale que nous fournissons.';
 
   @override
   String get localModelReasonUnsupportedPlatform =>
-      'La détection du matériel n\'est pas disponible sur cette plateforme.';
+      'La détection du harness n\'est pas disponible sur cette plateforme.';
 
   @override
-  String get localModelReasonProbeFailed =>
-      'La vérification du matériel n\'a pas donné de résultat.';
-
-  @override
-  String localModelReasonUnsupportedArchitecture(String architecture) {
-    return 'L\'architecture de processeur $architecture n\'est pas prise en charge pour les modèles locaux.';
+  String localModelReasonNoHarness(String memoryGb) {
+    return 'Non prouvé : aucun harness de modèle local détecté. La mémoire système ($memoryGb Go) seule ne compte pas.';
   }
 
   @override
-  String localModelReasonBelowMinimum(
-      String memoryGb, int minimumGb, int recommendedGb) {
-    return 'Mémoire détectée : $memoryGb Go. Un modèle local demande au moins $minimumGb Go, et $recommendedGb Go sont recommandés.';
-  }
+  String get localModelReasonHarnessEvidenceUnavailable =>
+      'Non prouvé : un harness local a été trouvé, mais il n\'a fourni aucune preuve de modèle chargé ou d\'adéquation.';
 
   @override
-  String localModelReasonMiddleZone(String memoryGb, int recommendedGb) {
-    return 'Mémoire détectée : $memoryGb Go. Sous $recommendedGb Go, un modèle local ne tient que si un fournisseur de modèles local comme Ollama ou LM Studio fonctionne déjà sur cet ordinateur.';
-  }
+  String get localModelReasonHermesLoadedModel =>
+      'Qualifié par Hermes : au moins un modèle local géré est chargé.';
 
   @override
-  String localModelReasonMiddleZoneProvider(String memoryGb, String providers) {
-    return 'Mémoire détectée : $memoryGb Go, et un fournisseur de modèles local en marche : $providers.';
-  }
+  String get localModelReasonHermesCatalogGpuFit =>
+      'Qualifié par Hermes : le catalogue indique une version qui tient entièrement sur le GPU de cette machine.';
 
   @override
-  String localModelReasonMiddleZoneGpu(String memoryGb, String gpuMemoryGb) {
-    return 'Mémoire détectée : $memoryGb Go, et un GPU avec $gpuMemoryGb Go de mémoire vidéo.';
-  }
+  String get localModelReasonHermesCatalogSpillOnly =>
+      'Non prouvé : les versions du catalogue Hermes pour cette machine débordent en mémoire système, ce qui ne compte pas comme capacité de modèle local.';
 
   @override
-  String localModelReasonMeetsRecommended(
-      String memoryGb, String architecture) {
-    return 'Mémoire détectée : $memoryGb Go ($architecture).';
-  }
-
-  @override
-  String localModelReasonProviderReachable(String providers) {
-    return 'La mémoire n\'a pas pu être lue, mais un fournisseur de modèles local fonctionne déjà sur cet ordinateur : $providers.';
-  }
+  String get localModelReasonHermesCatalogNoFit =>
+      'Non prouvé : le catalogue Hermes n\'indique aucune version adaptée à cette machine.';
 
   @override
   String get localModelArchitectureUnknown => 'architecture non détectée';
 
   @override
-  String downloadLocalModelRequirement(int recommendedGb) {
-    return 'Pour exécuter un modèle local sur le même ordinateur, il faut environ $recommendedGb Go de mémoire. Avec moins, l\'application peut utiliser une machine locale que nous fournissons pour exécuter le modèle.';
+  String localModelReasonLoadedModel(String providers) {
+    return 'Qualifié grâce à un modèle chargé : $providers fonctionne avec au moins un modèle chargé.';
   }
+
+  @override
+  String localModelReasonProviderNoModel(String providers, String memoryGb) {
+    return 'Non prouvé : $providers fonctionne mais n\'indique aucun modèle chargé. La mémoire système ($memoryGb Go) seule ne compte pas.';
+  }
+
+  @override
+  String get downloadLocalModelRequirement =>
+      'Pour exécuter un modèle local sur le même ordinateur, il faut une preuve du harness : un modèle Hermes chargé ou une entrée catalogue adaptée au GPU, ou un modèle chargé dans Ollama, LM Studio ou llama.cpp. Sans cela, l\'application peut utiliser une machine locale que nous fournissons pour exécuter le modèle.';
 
   @override
   String get connectorsTitle => 'Connecteurs';
@@ -5064,4 +5065,132 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get selfImprovementConfirmCancel => 'Annuler';
+
+  @override
+  String get configPageKnowledge => 'Documents d\'entreprise';
+
+  @override
+  String get configPageKnowledgeSubtitle =>
+      'Dossiers que vous autorisez à interroger sur cet appareil';
+
+  @override
+  String get knowledgeTitle => 'Documents d\'entreprise';
+
+  @override
+  String get knowledgeIntro =>
+      'Choisissez les dossiers que l\'application peut lire. Seuls ces dossiers sont indexés, sur cet appareil. Retirez un dossier pour supprimer son index.';
+
+  @override
+  String get knowledgeUnsupported =>
+      'Non disponible dans l\'application web. Ouvrez l\'application de bureau pour indexer des dossiers locaux.';
+
+  @override
+  String get knowledgeAddFolder => 'Ajouter un dossier';
+
+  @override
+  String get knowledgeNoFolders =>
+      'Aucun dossier autorisé pour l\'instant. Rien n\'est lu.';
+
+  @override
+  String get knowledgeReindexAll => 'Tout réindexer';
+
+  @override
+  String get knowledgeReindexFolder => 'Réindexer';
+
+  @override
+  String get knowledgeRemoveFolder => 'Retirer';
+
+  @override
+  String knowledgeFolderFiles(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count fichiers indexés',
+      one: '1 fichier indexé',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String knowledgeFolderChunks(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count passages',
+      one: '1 passage',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String knowledgeLastIndexed(String when) {
+    return 'Dernier fichier indexé : $when';
+  }
+
+  @override
+  String get knowledgeNeverIndexed => 'Rien d\'indexé pour l\'instant';
+
+  @override
+  String knowledgeLastRun(
+      int indexed, int unchanged, int removed, int skipped) {
+    return 'Dernière réindexation : $indexed nouveaux ou modifiés, $unchanged inchangés, $removed retirés, $skipped ignorés';
+  }
+
+  @override
+  String get knowledgeSearchKeyword =>
+      'Mode de recherche : mots-clés. Les embeddings locaux ne sont pas activés.';
+
+  @override
+  String get knowledgeSearchSemantic =>
+      'Mode de recherche : embeddings locaux.';
+
+  @override
+  String get knowledgeLimits =>
+      'Fichiers texte brut et Markdown (.txt, .md) uniquement, jusqu\'à 1 Mio chacun et 2000 fichiers par dossier. Les liens qui mènent hors d\'un dossier sont ignorés.';
+
+  @override
+  String get knowledgePdfNotSupported =>
+      'Les fichiers PDF ne sont pas encore indexés.';
+
+  @override
+  String get knowledgeChatNotConnected =>
+      'Le chat n\'utilise pas encore ces documents : aucune réponse ne les cite pour l\'instant.';
+
+  @override
+  String get knowledgeAddedFolder => 'Dossier ajouté. Réindexez pour le lire.';
+
+  @override
+  String get knowledgeAlreadyPermitted => 'Ce dossier est déjà autorisé.';
+
+  @override
+  String get knowledgeOverlaps =>
+      'Ce dossier chevauche un dossier déjà autorisé.';
+
+  @override
+  String get knowledgeFolderNotFound => 'Ce dossier est introuvable.';
+
+  @override
+  String get knowledgeAddNotAvailable =>
+      'Les dossiers ne peuvent pas être ajoutés sur cette plateforme.';
+
+  @override
+  String get knowledgeRemoved => 'Dossier retiré et son index supprimé.';
+
+  @override
+  String knowledgeReindexFailed(String error) {
+    return 'Échec de la réindexation : $error';
+  }
+
+  @override
+  String get knowledgeReindexing => 'Indexation...';
+
+  @override
+  String get knowledgeRemoveConfirmTitle => 'Retirer ce dossier ?';
+
+  @override
+  String get knowledgeRemoveConfirmBody =>
+      'Son index sur cet appareil est supprimé. Les fichiers eux-mêmes ne sont pas touchés.';
+
+  @override
+  String get knowledgeCancel => 'Annuler';
 }

@@ -2876,12 +2876,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Hermes Agent on this device or over Tailscale';
 
   @override
-  String get welcomeFeatureAvatar => 'Evolving Avatar';
-
-  @override
-  String get welcomeFeatureAvatarDescription => 'Personalized AI companion';
-
-  @override
   String get welcomeFeatureDesktopDescription => 'GUI automation';
 
   @override
@@ -3811,6 +3805,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get approvalApproveOnce => 'Approve once';
 
   @override
+  String approvalNoticeTimedOut(String tool) {
+    return 'Nobody answered in time, so $tool was refused and did not run.';
+  }
+
+  @override
+  String approvalNoticeNotDescribed(String tool) {
+    return '$tool was refused without asking you, because the app could not show what it would do. It did not run.';
+  }
+
+  @override
+  String approvalNoticeRunEnded(String tool) {
+    return 'The request for $tool ended before you decided, so it was refused and did not run.';
+  }
+
+  @override
   String get approvalPendingBanner => 'Pending approval';
 
   @override
@@ -4003,7 +4012,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get localModelGpuNote =>
-      'GPU memory is detected for NVIDIA and AMD graphics cards. Apple Silicon GPUs share system memory, so for them only total memory counts. Intel and other GPUs are not detected.';
+      'Only harness evidence counts: Hermes loaded models or catalog GPU fit (not spill to system RAM), or a reachable Ollama, LM Studio, or llama.cpp server with a model already loaded. System memory alone and CPU-only inference do not count.';
 
   @override
   String get localModelCheckSufficientTitle =>
@@ -4022,65 +4031,57 @@ class AppLocalizationsEn extends AppLocalizations {
       'You can still use the app here: the model can run on a local machine we provide, or on another computer you choose.';
 
   @override
-  String get localModelCheckUnknownTitle => 'Hardware check not available';
+  String get localModelCheckUnknownTitle => 'Local model check not available';
 
   @override
-  String localModelCheckUnknownBody(int recommendedGb) {
-    return 'A local model needs about $recommendedGb GB of memory. If this computer has less, the model can run on a local machine we provide.';
-  }
+  String get localModelCheckUnknownBody =>
+      'A local model needs harness evidence: a Hermes loaded model or GPU-fit catalog entry, or a loaded model in Ollama, LM Studio, or llama.cpp. If this computer has none of these, the model can run on a local machine we provide.';
 
   @override
   String get localModelReasonUnsupportedPlatform =>
-      'Hardware detection is not available on this platform.';
+      'Harness detection is not available on this platform.';
 
   @override
-  String get localModelReasonProbeFailed =>
-      'The hardware check did not return a result.';
-
-  @override
-  String localModelReasonUnsupportedArchitecture(String architecture) {
-    return 'Processor architecture $architecture is not supported for local models.';
+  String localModelReasonNoHarness(String memoryGb) {
+    return 'Not proven: no local model harness was detected. System memory ($memoryGb GB) alone does not count.';
   }
 
   @override
-  String localModelReasonBelowMinimum(
-      String memoryGb, int minimumGb, int recommendedGb) {
-    return 'Detected $memoryGb GB of memory. A local model needs at least $minimumGb GB, and $recommendedGb GB is recommended.';
-  }
+  String get localModelReasonHarnessEvidenceUnavailable =>
+      'Not proven: a local harness was found, but it exposed no loaded-model or fit evidence.';
 
   @override
-  String localModelReasonMiddleZone(String memoryGb, int recommendedGb) {
-    return 'Detected $memoryGb GB of memory. Below $recommendedGb GB, a local model only fits when a local model provider such as Ollama or LM Studio is already running on this computer.';
-  }
+  String get localModelReasonHermesLoadedModel =>
+      'Qualified by Hermes: at least one managed local model is loaded.';
 
   @override
-  String localModelReasonMiddleZoneProvider(String memoryGb, String providers) {
-    return 'Detected $memoryGb GB of memory and a running local model provider: $providers.';
-  }
+  String get localModelReasonHermesCatalogGpuFit =>
+      'Qualified by Hermes: the catalog reports a build that fits fully on GPU for this machine.';
 
   @override
-  String localModelReasonMiddleZoneGpu(String memoryGb, String gpuMemoryGb) {
-    return 'Detected $memoryGb GB of memory and a GPU with $gpuMemoryGb GB of video memory.';
-  }
+  String get localModelReasonHermesCatalogSpillOnly =>
+      'Not proven: Hermes catalog builds for this machine spill to system RAM, which does not count as local-model capability.';
 
   @override
-  String localModelReasonMeetsRecommended(
-      String memoryGb, String architecture) {
-    return 'Detected $memoryGb GB of memory ($architecture).';
-  }
-
-  @override
-  String localModelReasonProviderReachable(String providers) {
-    return 'Memory could not be read, but a local model provider is already running on this computer: $providers.';
-  }
+  String get localModelReasonHermesCatalogNoFit =>
+      'Not proven: Hermes catalog reports no build that fits this machine.';
 
   @override
   String get localModelArchitectureUnknown => 'architecture not detected';
 
   @override
-  String downloadLocalModelRequirement(int recommendedGb) {
-    return 'Running a local model on the same computer needs about $recommendedGb GB of memory. With less, the app can use a local machine we provide to run the model.';
+  String localModelReasonLoadedModel(String providers) {
+    return 'Qualified by a loaded model: $providers is running with at least one model loaded.';
   }
+
+  @override
+  String localModelReasonProviderNoModel(String providers, String memoryGb) {
+    return 'Not proven: $providers is running but reports no loaded model. System memory ($memoryGb GB) alone does not count.';
+  }
+
+  @override
+  String get downloadLocalModelRequirement =>
+      'Running a local model on the same computer needs harness evidence: a Hermes loaded model or GPU-fit catalog entry, or a loaded model in Ollama, LM Studio, or llama.cpp. Without that, the app can use a local machine we provide to run the model.';
 
   @override
   String get connectorsTitle => 'Connectors';
@@ -5000,4 +5001,129 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get selfImprovementConfirmCancel => 'Cancel';
+
+  @override
+  String get configPageKnowledge => 'Business documents';
+
+  @override
+  String get configPageKnowledgeSubtitle =>
+      'Folders you allow to be searched on this device';
+
+  @override
+  String get knowledgeTitle => 'Business documents';
+
+  @override
+  String get knowledgeIntro =>
+      'Choose the folders the app may read. Only these folders are indexed, on this device. Remove a folder to delete its index.';
+
+  @override
+  String get knowledgeUnsupported =>
+      'Not available in the web app. Open the desktop app to index local folders.';
+
+  @override
+  String get knowledgeAddFolder => 'Add folder';
+
+  @override
+  String get knowledgeNoFolders => 'No folder allowed yet. Nothing is read.';
+
+  @override
+  String get knowledgeReindexAll => 'Re-index all';
+
+  @override
+  String get knowledgeReindexFolder => 'Re-index';
+
+  @override
+  String get knowledgeRemoveFolder => 'Remove';
+
+  @override
+  String knowledgeFolderFiles(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count files indexed',
+      one: '1 file indexed',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String knowledgeFolderChunks(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count passages',
+      one: '1 passage',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String knowledgeLastIndexed(String when) {
+    return 'Last file indexed: $when';
+  }
+
+  @override
+  String get knowledgeNeverIndexed => 'Nothing indexed yet';
+
+  @override
+  String knowledgeLastRun(
+      int indexed, int unchanged, int removed, int skipped) {
+    return 'Last re-index: $indexed new or changed, $unchanged unchanged, $removed removed, $skipped skipped';
+  }
+
+  @override
+  String get knowledgeSearchKeyword =>
+      'Search mode: keywords. Local embeddings are not turned on.';
+
+  @override
+  String get knowledgeSearchSemantic => 'Search mode: local embeddings.';
+
+  @override
+  String get knowledgeLimits =>
+      'Plain text and Markdown files (.txt, .md) only, up to 1 MiB each and 2000 files per folder. Links that lead outside a folder are skipped.';
+
+  @override
+  String get knowledgePdfNotSupported => 'PDF files are not indexed yet.';
+
+  @override
+  String get knowledgeChatNotConnected =>
+      'Chat does not use these documents yet, so no answer cites them yet.';
+
+  @override
+  String get knowledgeAddedFolder => 'Folder added. Re-index to read it.';
+
+  @override
+  String get knowledgeAlreadyPermitted => 'This folder is already allowed.';
+
+  @override
+  String get knowledgeOverlaps =>
+      'This folder overlaps a folder that is already allowed.';
+
+  @override
+  String get knowledgeFolderNotFound => 'That folder could not be found.';
+
+  @override
+  String get knowledgeAddNotAvailable =>
+      'Folders cannot be added on this platform.';
+
+  @override
+  String get knowledgeRemoved => 'Folder removed and its index deleted.';
+
+  @override
+  String knowledgeReindexFailed(String error) {
+    return 'Re-index failed: $error';
+  }
+
+  @override
+  String get knowledgeReindexing => 'Indexing...';
+
+  @override
+  String get knowledgeRemoveConfirmTitle => 'Remove this folder?';
+
+  @override
+  String get knowledgeRemoveConfirmBody =>
+      'Its index on this device is deleted. The files themselves are not touched.';
+
+  @override
+  String get knowledgeCancel => 'Cancel';
 }
