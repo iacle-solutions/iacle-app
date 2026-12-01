@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -3115,16 +3116,17 @@ class AppLocalizationsEn extends AppLocalizations {
       'GUI control is off for this runtime. The runtime plugin does that work, and this runtime has none.';
 
   @override
-  String get guiLocalRuntime =>
-      'Hermes computer-use tools do GUI control. This app does not capture the screen or send it anywhere.';
+  String guiLocalRuntime(String product) {
+    return 'The Hermes computer-use tool is blocked. Desktop control goes through the $product plugin, and you approve every action in this app. Those controls are not available yet. This app does not capture the screen or send it anywhere.';
+  }
 
   @override
   String get guiHarnessConsent =>
-      'Allow the runtime plugin to use its GUI tools';
+      'Allow the runtime plugin to use its other screenshot tools';
 
   @override
   String get guiHarnessAllowed =>
-      'Allowed. The runtime plugin does the work. This app does not capture the screen.';
+      'Allowed for the other screenshot tools only. The Hermes computer-use tool stays blocked. This app does not capture the screen.';
 
   @override
   String get guiAuditUnavailable =>
@@ -3793,6 +3795,56 @@ class AppLocalizationsEn extends AppLocalizations {
   String get approvalCategoryDeletion => 'Delete something';
 
   @override
+  String get approvalCategoryDesktopInput => 'Control the desktop';
+
+  @override
+  String desktopInputApprovalHeading(String requester) {
+    return '$requester wants to do this on your desktop';
+  }
+
+  @override
+  String get desktopInputApp => 'Application';
+
+  @override
+  String get desktopInputWindow => 'Window';
+
+  @override
+  String get desktopInputAction => 'Action';
+
+  @override
+  String get desktopInputTarget => 'Element';
+
+  @override
+  String get desktopInputText => 'Text to type (exactly as it will be typed)';
+
+  @override
+  String get desktopInputKeys => 'Key combination';
+
+  @override
+  String get desktopInputNotReported => '(not reported)';
+
+  @override
+  String get desktopInputKindClick => 'Click';
+
+  @override
+  String get desktopInputKindTypeText => 'Type text';
+
+  @override
+  String get desktopInputKindKeyChord => 'Press keys';
+
+  @override
+  String get desktopInputKindScroll => 'Scroll';
+
+  @override
+  String desktopInputTargetValue(String role, String name) {
+    return '$role: $name';
+  }
+
+  @override
+  String get desktopInputOnceNotice =>
+      'Approving allows this one action only. The next action asks again.';
+
+  @override
   String approvalToolLine(String tool) {
     return 'Tool: $tool';
   }
@@ -4181,6 +4233,76 @@ class AppLocalizationsEn extends AppLocalizations {
   String get connectorsReadOnlyNote => 'Read-only. Nothing is sent.';
 
   @override
+  String get emailTriageTitle => 'Email triage';
+
+  @override
+  String emailTriageUnavailable(String product) {
+    return 'Email triage does not run yet. Connecting a mailbox only lets $product read it when asked; no email is read or classified until triage is switched on in a later update.';
+  }
+
+  @override
+  String get emailTriageSlackToggle => 'Post triage results to Slack';
+
+  @override
+  String get emailTriageSlackOffHint =>
+      'Off by default. While off, nothing is sent to Slack.';
+
+  @override
+  String get emailTriageSlackNeedsWebhook =>
+      'Save a Slack webhook URL below to turn this on.';
+
+  @override
+  String get emailTriageSlackExplain =>
+      'When on, each triage decision is posted to your Slack channel through the incoming webhook you save below, at hooks.slack.com. The post has the category, how it was decided and a short reference. It never has the subject, sender or body.';
+
+  @override
+  String get emailTriageWebhookLabel => 'Slack incoming webhook URL';
+
+  @override
+  String get emailTriageWebhookSave => 'Save webhook';
+
+  @override
+  String get emailTriageWebhookRemove => 'Remove webhook';
+
+  @override
+  String get emailTriageWebhookSaved => 'Webhook saved on this device.';
+
+  @override
+  String get emailTriageWebhookRemoved =>
+      'Webhook removed. Posting to Slack is off.';
+
+  @override
+  String get emailTriageWebhookInvalid =>
+      'Only https://hooks.slack.com/services/... addresses are accepted.';
+
+  @override
+  String get emailTriageSaveFailed =>
+      'Could not save to secure storage on this device. The change was not saved.';
+
+  @override
+  String get emailTriagePreviewTitle => 'Preview of a Slack post';
+
+  @override
+  String get emailTriageCategoryUrgent => 'Urgent';
+
+  @override
+  String get emailTriageCategoryRoutine => 'Routine';
+
+  @override
+  String get emailTriageCategorySpam => 'Spam';
+
+  @override
+  String get emailTriageSourceRules => 'keyword rules';
+
+  @override
+  String get emailTriageSourceModel => 'local model';
+
+  @override
+  String emailTriageSlackText(String category, String source, String ref) {
+    return 'Email triage: $category (decided by $source). Ref $ref.';
+  }
+
+  @override
   String get accountDeletionTitle => 'Delete my account';
 
   @override
@@ -4526,7 +4648,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get bookkeepingOcrNote =>
-      'Receipt text is read on this device from images (PNG, JPG, and similar). Text recognition is not available on every platform, and PDFs cannot be read yet. Suggested categories come from keyword rules, not from a model.';
+      'Receipt text is read on this device from images (PNG, JPG, and similar) and from PDFs that contain text. Scanned PDFs without a text layer cannot be read, and PDFs are not available in the web version. Text recognition is not available on every platform. Suggested categories come from a model running on this computer when one is found, otherwise from keyword rules. They are never sent to a cloud service.';
 
   @override
   String get bookkeepingImportReceipts => 'Import receipts';
@@ -4548,6 +4670,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get bookkeepingSuggested => 'Suggested';
+
+  @override
+  String get bookkeepingSuggestedByModel => 'Suggested by the local model';
+
+  @override
+  String get bookkeepingSuggestedByRules => 'Suggested by keyword rules';
 
   @override
   String get bookkeepingConfirmed => 'Confirmed';
@@ -4608,7 +4736,22 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String bookkeepingSkippedPdf(String name) {
-    return '$name: PDF text cannot be read yet, not imported.';
+    return '$name: PDF text cannot be read on this platform, not imported.';
+  }
+
+  @override
+  String bookkeepingSkippedPdfNoText(String name) {
+    return '$name: this PDF has no text layer (for example a scan). Scanned PDFs cannot be read; import a photo of the receipt instead. Not imported.';
+  }
+
+  @override
+  String bookkeepingSkippedPdfUnreadable(String name) {
+    return '$name: the PDF is password protected, damaged or could not be opened, not imported.';
+  }
+
+  @override
+  String bookkeepingSkippedPdfTooLong(String name) {
+    return '$name: the PDF has too many pages for a receipt, not imported.';
   }
 
   @override
@@ -5067,27 +5210,123 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String knowledgeLastRun(
-      int indexed, int unchanged, int removed, int skipped) {
+    int indexed,
+    int unchanged,
+    int removed,
+    int skipped,
+  ) {
     return 'Last re-index: $indexed new or changed, $unchanged unchanged, $removed removed, $skipped skipped';
   }
 
   @override
   String get knowledgeSearchKeyword =>
-      'Search mode: keywords. Local embeddings are not turned on.';
+      'Search mode: keywords only. No embedding model was found on this computer (Ollama or LM Studio), so nothing is embedded.';
 
   @override
-  String get knowledgeSearchSemantic => 'Search mode: local embeddings.';
+  String knowledgeSearchSemantic(String provider, String model) {
+    return 'Search mode: local embeddings, $provider, model $model. Passages are embedded on this computer only.';
+  }
+
+  @override
+  String knowledgeSearchPartial(
+    String provider,
+    String model,
+    int embedded,
+    int total,
+  ) {
+    return 'An embedding model was found on this computer ($provider, model $model), but only $embedded of $total passages are embedded with it. Search uses keywords until you re-index.';
+  }
+
+  @override
+  String get knowledgeEmbeddingLocalServer => 'a local server';
+
+  @override
+  String get knowledgeEmbeddingNote =>
+      'Embeddings come from a model server on this computer (Ollama or LM Studio, loopback addresses only). Nothing is sent to the cloud. If none is found, or it stops answering, the app uses keyword search without an error.';
+
+  @override
+  String get knowledgeEmbeddingRecheck => 'Look for an embedding model again';
 
   @override
   String get knowledgeLimits =>
-      'Plain text and Markdown files (.txt, .md) only, up to 1 MiB each and 2000 files per folder. Links that lead outside a folder are skipped.';
+      'Plain text, Markdown and PDF files (.txt, .md, .pdf), up to 1 MiB each and 2000 files per folder. PDFs of more than 200 pages are skipped. Links that lead outside a folder are skipped.';
 
   @override
-  String get knowledgePdfNotSupported => 'PDF files are not indexed yet.';
+  String get knowledgePdfNote =>
+      'PDFs are indexed from their text layer, read on this device. Scanned PDFs made of images have no text layer and are skipped: text inside images is not read.';
 
   @override
-  String get knowledgeChatNotConnected =>
-      'Chat does not use these documents yet, so no answer cites them yet.';
+  String knowledgeFolderNoTextLayer(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count PDFs have no text layer and are not searchable',
+      one: '1 PDF has no text layer and is not searchable',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String knowledgeFileNoTextLayer(String name) {
+    return '$name: no text layer (scanned)';
+  }
+
+  @override
+  String knowledgeLastRunUnreadable(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count PDFs could not be read (password protected or damaged)',
+      one: '1 PDF could not be read (password protected or damaged)',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get knowledgeUseDocumentsTitle => 'Use my documents in chat';
+
+  @override
+  String get knowledgeUseDocumentsSubtitle =>
+      'Off by default. When on, each chat message is looked up in the folders above on this device, and the best matching passages are sent to your agent with the message. The reply lists them.';
+
+  @override
+  String get knowledgeUseDocumentsCloudNote =>
+      'While Cloud services are off, no document text is sent: the app cannot verify that your agent\'s model runs on this device.';
+
+  @override
+  String get knowledgeUseDocumentsSaveFailed =>
+      'The setting could not be saved.';
+
+  @override
+  String get knowledgeSourcesTitle => 'Sources sent with this message';
+
+  @override
+  String knowledgeSourceLine(int n, String file, int start, int end) {
+    return '[$n] $file, characters $start-$end';
+  }
+
+  @override
+  String get knowledgeSourceCited => 'cited in the reply';
+
+  @override
+  String get knowledgeSourceNotCited => 'sent, not cited';
+
+  @override
+  String knowledgeUnknownMarkers(String markers) {
+    return 'The reply mentions $markers, which were not among the passages sent.';
+  }
+
+  @override
+  String get knowledgeNoticeCloudOff =>
+      '\"Use my documents\" is on, but Cloud services are off and the app cannot verify that your agent\'s model runs on this device, so no document text was sent.';
+
+  @override
+  String get knowledgeNoticeNoPassages =>
+      'No passage in your allowed folders matched this message, so no document text was sent.';
+
+  @override
+  String get knowledgeNoticeUnavailable =>
+      'Searching your documents failed, so no document text was sent.';
 
   @override
   String get knowledgeAddedFolder => 'Folder added. Re-index to read it.';
@@ -5126,4 +5365,105 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get knowledgeCancel => 'Cancel';
+
+  @override
+  String get imapDesktopOnly =>
+      'Mailbox access is available in the desktop app only.';
+
+  @override
+  String imapIntro(String product) {
+    return '$product contacts only the mail server you enter, straight from this device, and only when you press Test connection or Connect. The connection must use TLS. Your password is kept in this device\'s secure storage.';
+  }
+
+  @override
+  String get imapHostLabel => 'Mail server (IMAP host)';
+
+  @override
+  String get imapPortLabel => 'Port';
+
+  @override
+  String get imapUsernameLabel => 'Username';
+
+  @override
+  String get imapPasswordLabel => 'Password or app password';
+
+  @override
+  String get imapSecurityLabel => 'Connection security';
+
+  @override
+  String get imapSecurityTls => 'TLS (usually port 993)';
+
+  @override
+  String get imapSecurityStartTls => 'STARTTLS (usually port 143)';
+
+  @override
+  String get imapTestButton => 'Test connection';
+
+  @override
+  String get imapConnectButton => 'Connect';
+
+  @override
+  String get imapTesting => 'Contacting the mail server...';
+
+  @override
+  String get imapTestOk =>
+      'Signed in to the mail server. Nothing was read or changed.';
+
+  @override
+  String get imapNeedsTest =>
+      'Test the connection first. Connect stays off until it works.';
+
+  @override
+  String get imapDraftsToggle => 'Allow drafts in the app';
+
+  @override
+  String imapDraftsExplain(String product) {
+    return 'Off by default, so access is read-only. When on, an agent can write drafts that stay inside $product. Nothing is sent and nothing is written to your mailbox. Drafts are kept in memory only and are lost when the app closes.';
+  }
+
+  @override
+  String imapConnectedAs(String account) {
+    return 'Connected as $account';
+  }
+
+  @override
+  String get imapAccessReadOnly => 'Access: read-only';
+
+  @override
+  String get imapAccessDrafts => 'Access: read, and create drafts in the app';
+
+  @override
+  String get imapRevokeButton => 'Disconnect and delete password';
+
+  @override
+  String get imapRevoked =>
+      'Disconnected. The saved password was deleted from this device. To make an app password stop working, remove it at your mail provider.';
+
+  @override
+  String get imapConnectedOk => 'Connected.';
+
+  @override
+  String get imapErrUnreachable =>
+      'Could not reach the mail server. Check the server and port.';
+
+  @override
+  String get imapErrTimeout => 'The mail server did not answer in time.';
+
+  @override
+  String get imapErrTls =>
+      'Could not set up a secure connection. The certificate was not accepted, or the server does not offer TLS on this port.';
+
+  @override
+  String get imapErrAuth => 'The mail server refused the username or password.';
+
+  @override
+  String get imapErrInvalid =>
+      'Check the server, port, username and password. Unencrypted connections are not allowed.';
+
+  @override
+  String get imapErrGeneric => 'The mail server gave an unexpected answer.';
+
+  @override
+  String get imapAlreadyConnected =>
+      'A mailbox is already connected. Disconnect it first.';
 }

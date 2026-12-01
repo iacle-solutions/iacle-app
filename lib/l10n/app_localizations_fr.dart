@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -3163,16 +3164,17 @@ class AppLocalizationsFr extends AppLocalizations {
       'Le contrôle de l\'interface est désactivé pour cet environnement. C\'est le plugin de l\'environnement qui le fait, et celui-ci n\'en a pas.';
 
   @override
-  String get guiLocalRuntime =>
-      'Les outils computer-use de Hermes font le contrôle de l\'interface. Cette application ne capture pas l\'écran et ne l\'envoie nulle part.';
+  String guiLocalRuntime(String product) {
+    return 'L\'outil computer-use de Hermes est bloqué. Le contrôle du bureau passe par le plugin $product, et vous approuvez chaque action dans cette application. Ces commandes ne sont pas encore disponibles. Cette application ne capture pas l\'écran et ne l\'envoie nulle part.';
+  }
 
   @override
   String get guiHarnessConsent =>
-      'Autoriser le plugin de l\'environnement à utiliser ses outils d\'interface';
+      'Autoriser le plugin de l\'environnement à utiliser ses autres outils de capture d\'écran';
 
   @override
   String get guiHarnessAllowed =>
-      'Autorisé. Le plugin de l\'environnement fait le travail. Cette application ne capture pas l\'écran.';
+      'Autorisé pour les autres outils de capture d\'écran seulement. L\'outil computer-use de Hermes reste bloqué. Cette application ne capture pas l\'écran.';
 
   @override
   String get guiAuditUnavailable =>
@@ -3848,6 +3850,57 @@ class AppLocalizationsFr extends AppLocalizations {
   String get approvalCategoryDeletion => 'Supprimer quelque chose';
 
   @override
+  String get approvalCategoryDesktopInput => 'Contrôler le bureau';
+
+  @override
+  String desktopInputApprovalHeading(String requester) {
+    return '$requester veut faire ceci sur votre bureau';
+  }
+
+  @override
+  String get desktopInputApp => 'Application';
+
+  @override
+  String get desktopInputWindow => 'Fenêtre';
+
+  @override
+  String get desktopInputAction => 'Action';
+
+  @override
+  String get desktopInputTarget => 'Élément';
+
+  @override
+  String get desktopInputText =>
+      'Texte à saisir (exactement tel qu\'il sera saisi)';
+
+  @override
+  String get desktopInputKeys => 'Combinaison de touches';
+
+  @override
+  String get desktopInputNotReported => '(non indiqué)';
+
+  @override
+  String get desktopInputKindClick => 'Cliquer';
+
+  @override
+  String get desktopInputKindTypeText => 'Saisir du texte';
+
+  @override
+  String get desktopInputKindKeyChord => 'Appuyer sur des touches';
+
+  @override
+  String get desktopInputKindScroll => 'Défiler';
+
+  @override
+  String desktopInputTargetValue(String role, String name) {
+    return '$role : $name';
+  }
+
+  @override
+  String get desktopInputOnceNotice =>
+      'Approuver autorise cette seule action. La suivante redemandera.';
+
+  @override
   String approvalToolLine(String tool) {
     return 'Outil : $tool';
   }
@@ -4241,6 +4294,77 @@ class AppLocalizationsFr extends AppLocalizations {
   String get connectorsReadOnlyNote => 'Lecture seule. Rien n\'est envoyé.';
 
   @override
+  String get emailTriageTitle => 'Tri des courriels';
+
+  @override
+  String emailTriageUnavailable(String product) {
+    return 'Le tri des courriels ne s\'exécute pas encore. Connecter une boîte courriel permet seulement à $product de la lire sur demande : aucun courriel n\'est lu ni classé tant que le tri n\'est pas activé dans une prochaine mise à jour.';
+  }
+
+  @override
+  String get emailTriageSlackToggle =>
+      'Publier les résultats du tri dans Slack';
+
+  @override
+  String get emailTriageSlackOffHint =>
+      'Désactivé par défaut. Tant que c\'est désactivé, rien n\'est envoyé à Slack.';
+
+  @override
+  String get emailTriageSlackNeedsWebhook =>
+      'Enregistrez une adresse de webhook Slack ci-dessous pour l\'activer.';
+
+  @override
+  String get emailTriageSlackExplain =>
+      'Lorsque c\'est activé, chaque décision de tri est publiée dans votre canal Slack par le webhook entrant enregistré ci-dessous, à hooks.slack.com. La publication contient la catégorie, la méthode de décision et une courte référence. Elle ne contient jamais l\'objet, l\'expéditeur ni le corps du message.';
+
+  @override
+  String get emailTriageWebhookLabel => 'Adresse du webhook entrant Slack';
+
+  @override
+  String get emailTriageWebhookSave => 'Enregistrer le webhook';
+
+  @override
+  String get emailTriageWebhookRemove => 'Retirer le webhook';
+
+  @override
+  String get emailTriageWebhookSaved => 'Webhook enregistré sur cet appareil.';
+
+  @override
+  String get emailTriageWebhookRemoved =>
+      'Webhook retiré. La publication dans Slack est désactivée.';
+
+  @override
+  String get emailTriageWebhookInvalid =>
+      'Seules les adresses https://hooks.slack.com/services/... sont acceptées.';
+
+  @override
+  String get emailTriageSaveFailed =>
+      'Impossible d\'enregistrer dans le stockage sécurisé de cet appareil. Le changement n\'a pas été enregistré.';
+
+  @override
+  String get emailTriagePreviewTitle => 'Aperçu d\'une publication Slack';
+
+  @override
+  String get emailTriageCategoryUrgent => 'Urgent';
+
+  @override
+  String get emailTriageCategoryRoutine => 'Courant';
+
+  @override
+  String get emailTriageCategorySpam => 'Pourriel';
+
+  @override
+  String get emailTriageSourceRules => 'règles par mots-clés';
+
+  @override
+  String get emailTriageSourceModel => 'modèle local';
+
+  @override
+  String emailTriageSlackText(String category, String source, String ref) {
+    return 'Tri des courriels : $category (décidé par $source). Réf. $ref.';
+  }
+
+  @override
   String get accountDeletionTitle => 'Supprimer mon compte';
 
   @override
@@ -4588,7 +4712,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get bookkeepingOcrNote =>
-      'Le texte des reçus est lu sur cet appareil à partir d\'images (PNG, JPG, etc.). La reconnaissance de texte n\'est pas offerte sur toutes les plateformes et les PDF ne peuvent pas encore être lus. Les catégories suggérées viennent de règles par mots-clés, pas d\'un modèle.';
+      'Le texte des reçus est lu sur cet appareil à partir d\'images (PNG, JPG, etc.) et de PDF qui contiennent du texte. Les PDF numérisés sans couche de texte ne peuvent pas être lus, et les PDF ne sont pas offerts dans la version web. La reconnaissance de texte n\'est pas offerte sur toutes les plateformes. Les catégories suggérées viennent d\'un modèle exécuté sur cet ordinateur lorsqu\'il y en a un, sinon de règles par mots-clés. Elles ne sont jamais envoyées à un service infonuagique.';
 
   @override
   String get bookkeepingImportReceipts => 'Importer des reçus';
@@ -4610,6 +4734,13 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get bookkeepingSuggested => 'Suggérée';
+
+  @override
+  String get bookkeepingSuggestedByModel => 'Suggérée par le modèle local';
+
+  @override
+  String get bookkeepingSuggestedByRules =>
+      'Suggérée par les règles de mots-clés';
 
   @override
   String get bookkeepingConfirmed => 'Confirmé';
@@ -4670,7 +4801,22 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String bookkeepingSkippedPdf(String name) {
-    return '$name : le texte des PDF ne peut pas encore être lu, non importé.';
+    return '$name : le texte des PDF ne peut pas être lu sur cette plateforme, non importé.';
+  }
+
+  @override
+  String bookkeepingSkippedPdfNoText(String name) {
+    return '$name : ce PDF n\'a pas de couche de texte (par exemple une numérisation). Les PDF numérisés ne peuvent pas être lus; importez plutôt une photo du reçu. Non importé.';
+  }
+
+  @override
+  String bookkeepingSkippedPdfUnreadable(String name) {
+    return '$name : le PDF est protégé par mot de passe, endommagé ou n\'a pas pu être ouvert, non importé.';
+  }
+
+  @override
+  String bookkeepingSkippedPdfTooLong(String name) {
+    return '$name : le PDF compte trop de pages pour un reçu, non importé.';
   }
 
   @override
@@ -5132,29 +5278,127 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String knowledgeLastRun(
-      int indexed, int unchanged, int removed, int skipped) {
+    int indexed,
+    int unchanged,
+    int removed,
+    int skipped,
+  ) {
     return 'Dernière réindexation : $indexed nouveaux ou modifiés, $unchanged inchangés, $removed retirés, $skipped ignorés';
   }
 
   @override
   String get knowledgeSearchKeyword =>
-      'Mode de recherche : mots-clés. Les embeddings locaux ne sont pas activés.';
+      'Mode de recherche : mots-clés seulement. Aucun modèle d\'embeddings n\'a été trouvé sur cet ordinateur (Ollama ou LM Studio), donc rien n\'est vectorisé.';
 
   @override
-  String get knowledgeSearchSemantic =>
-      'Mode de recherche : embeddings locaux.';
+  String knowledgeSearchSemantic(String provider, String model) {
+    return 'Mode de recherche : embeddings locaux, $provider, modèle $model. Les passages sont vectorisés sur cet ordinateur seulement.';
+  }
+
+  @override
+  String knowledgeSearchPartial(
+    String provider,
+    String model,
+    int embedded,
+    int total,
+  ) {
+    return 'Un modèle d\'embeddings a été trouvé sur cet ordinateur ($provider, modèle $model), mais seulement $embedded passages sur $total sont vectorisés avec lui. La recherche utilise les mots-clés jusqu\'à la réindexation.';
+  }
+
+  @override
+  String get knowledgeEmbeddingLocalServer => 'un serveur local';
+
+  @override
+  String get knowledgeEmbeddingNote =>
+      'Les embeddings viennent d\'un serveur de modèles sur cet ordinateur (Ollama ou LM Studio, adresses locales seulement). Rien n\'est envoyé dans le nuage. Si aucun n\'est trouvé, ou s\'il cesse de répondre, l\'application utilise la recherche par mots-clés, sans erreur.';
+
+  @override
+  String get knowledgeEmbeddingRecheck =>
+      'Chercher de nouveau un modèle d\'embeddings';
 
   @override
   String get knowledgeLimits =>
-      'Fichiers texte brut et Markdown (.txt, .md) uniquement, jusqu\'à 1 Mio chacun et 2000 fichiers par dossier. Les liens qui mènent hors d\'un dossier sont ignorés.';
+      'Fichiers texte brut, Markdown et PDF (.txt, .md, .pdf), jusqu\'à 1 Mio chacun et 2000 fichiers par dossier. Les PDF de plus de 200 pages sont ignorés. Les liens qui mènent hors d\'un dossier sont ignorés.';
 
   @override
-  String get knowledgePdfNotSupported =>
-      'Les fichiers PDF ne sont pas encore indexés.';
+  String get knowledgePdfNote =>
+      'Les PDF sont indexés à partir de leur couche de texte, lue sur cet appareil. Les PDF numérisés, faits d\'images, n\'ont pas de couche de texte et sont ignorés : le texte contenu dans les images n\'est pas lu.';
 
   @override
-  String get knowledgeChatNotConnected =>
-      'Le chat n\'utilise pas encore ces documents : aucune réponse ne les cite pour l\'instant.';
+  String knowledgeFolderNoTextLayer(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count PDF n\'ont pas de couche de texte et ne sont pas consultables',
+      one: '1 PDF n\'a pas de couche de texte et n\'est pas consultable',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String knowledgeFileNoTextLayer(String name) {
+    return '$name : pas de couche de texte (numérisé)';
+  }
+
+  @override
+  String knowledgeLastRunUnreadable(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count PDF n\'ont pas pu être lus (protégés par mot de passe ou endommagés)',
+      one: '1 PDF n\'a pas pu être lu (protégé par mot de passe ou endommagé)',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get knowledgeUseDocumentsTitle =>
+      'Utiliser mes documents dans le chat';
+
+  @override
+  String get knowledgeUseDocumentsSubtitle =>
+      'Désactivé par défaut. Une fois activé, chaque message du chat est recherché dans les dossiers ci-dessus sur cet appareil, et les meilleurs passages correspondants sont envoyés à votre agent avec le message. La réponse les liste.';
+
+  @override
+  String get knowledgeUseDocumentsCloudNote =>
+      'Tant que les services cloud sont désactivés, aucun texte de document n\'est envoyé : l\'application ne peut pas vérifier que le modèle de votre agent s\'exécute sur cet appareil.';
+
+  @override
+  String get knowledgeUseDocumentsSaveFailed =>
+      'Le réglage n\'a pas pu être enregistré.';
+
+  @override
+  String get knowledgeSourcesTitle => 'Sources envoyées avec ce message';
+
+  @override
+  String knowledgeSourceLine(int n, String file, int start, int end) {
+    return '[$n] $file, caractères $start-$end';
+  }
+
+  @override
+  String get knowledgeSourceCited => 'citée dans la réponse';
+
+  @override
+  String get knowledgeSourceNotCited => 'envoyée, non citée';
+
+  @override
+  String knowledgeUnknownMarkers(String markers) {
+    return 'La réponse mentionne $markers, qui ne faisaient pas partie des passages envoyés.';
+  }
+
+  @override
+  String get knowledgeNoticeCloudOff =>
+      '« Utiliser mes documents » est activé, mais les services cloud sont désactivés et l\'application ne peut pas vérifier que le modèle de votre agent s\'exécute sur cet appareil : aucun texte de document n\'a été envoyé.';
+
+  @override
+  String get knowledgeNoticeNoPassages =>
+      'Aucun passage de vos dossiers autorisés ne correspond à ce message : aucun texte de document n\'a été envoyé.';
+
+  @override
+  String get knowledgeNoticeUnavailable =>
+      'La recherche dans vos documents a échoué : aucun texte de document n\'a été envoyé.';
 
   @override
   String get knowledgeAddedFolder => 'Dossier ajouté. Réindexez pour le lire.';
@@ -5193,4 +5437,109 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get knowledgeCancel => 'Annuler';
+
+  @override
+  String get imapDesktopOnly =>
+      'L\'accès à la boîte courriel est offert dans l\'application de bureau seulement.';
+
+  @override
+  String imapIntro(String product) {
+    return '$product ne contacte que le serveur de courriel que vous indiquez, directement depuis cet appareil, et seulement quand vous appuyez sur Tester la connexion ou Connecter. La connexion doit utiliser TLS. Votre mot de passe est gardé dans le stockage sécurisé de cet appareil.';
+  }
+
+  @override
+  String get imapHostLabel => 'Serveur de courriel (hôte IMAP)';
+
+  @override
+  String get imapPortLabel => 'Port';
+
+  @override
+  String get imapUsernameLabel => 'Nom d\'utilisateur';
+
+  @override
+  String get imapPasswordLabel => 'Mot de passe ou mot de passe d\'application';
+
+  @override
+  String get imapSecurityLabel => 'Sécurité de la connexion';
+
+  @override
+  String get imapSecurityTls => 'TLS (habituellement le port 993)';
+
+  @override
+  String get imapSecurityStartTls => 'STARTTLS (habituellement le port 143)';
+
+  @override
+  String get imapTestButton => 'Tester la connexion';
+
+  @override
+  String get imapConnectButton => 'Connecter';
+
+  @override
+  String get imapTesting => 'Contact du serveur de courriel...';
+
+  @override
+  String get imapTestOk =>
+      'Connexion au serveur de courriel réussie. Rien n\'a été lu ni modifié.';
+
+  @override
+  String get imapNeedsTest =>
+      'Testez d\'abord la connexion. Connecter reste désactivé tant qu\'elle ne fonctionne pas.';
+
+  @override
+  String get imapDraftsToggle => 'Autoriser les brouillons dans l\'application';
+
+  @override
+  String imapDraftsExplain(String product) {
+    return 'Désactivé par défaut : l\'accès est en lecture seule. Activé, un agent peut écrire des brouillons qui restent dans $product. Rien n\'est envoyé et rien n\'est écrit dans votre boîte courriel. Les brouillons ne sont gardés qu\'en mémoire et sont perdus à la fermeture de l\'application.';
+  }
+
+  @override
+  String imapConnectedAs(String account) {
+    return 'Connecté en tant que $account';
+  }
+
+  @override
+  String get imapAccessReadOnly => 'Accès : lecture seule';
+
+  @override
+  String get imapAccessDrafts =>
+      'Accès : lecture et création de brouillons dans l\'application';
+
+  @override
+  String get imapRevokeButton => 'Déconnecter et supprimer le mot de passe';
+
+  @override
+  String get imapRevoked =>
+      'Déconnecté. Le mot de passe enregistré a été supprimé de cet appareil. Pour qu\'un mot de passe d\'application cesse de fonctionner, retirez-le chez votre fournisseur de courriel.';
+
+  @override
+  String get imapConnectedOk => 'Connecté.';
+
+  @override
+  String get imapErrUnreachable =>
+      'Impossible de joindre le serveur de courriel. Vérifiez le serveur et le port.';
+
+  @override
+  String get imapErrTimeout =>
+      'Le serveur de courriel n\'a pas répondu à temps.';
+
+  @override
+  String get imapErrTls =>
+      'Impossible d\'établir une connexion sécurisée. Le certificat n\'a pas été accepté, ou le serveur n\'offre pas TLS sur ce port.';
+
+  @override
+  String get imapErrAuth =>
+      'Le serveur de courriel a refusé le nom d\'utilisateur ou le mot de passe.';
+
+  @override
+  String get imapErrInvalid =>
+      'Vérifiez le serveur, le port, le nom d\'utilisateur et le mot de passe. Les connexions non chiffrées ne sont pas permises.';
+
+  @override
+  String get imapErrGeneric =>
+      'Le serveur de courriel a donné une réponse inattendue.';
+
+  @override
+  String get imapAlreadyConnected =>
+      'Une boîte courriel est déjà connectée. Déconnectez-la d\'abord.';
 }

@@ -5,13 +5,19 @@
 ///  * only folders the person added are read; each is stored by its resolved
 ///    real path, and every file must resolve (symlinks followed) to a path
 ///    under that root, so sibling folders and symlink escapes are never read;
-///  * indexes `.txt`, `.md` and `.markdown` files into `file_index` and
-///    `knowledge_chunks` in the local brain (PDF text is not indexed yet);
+///  * indexes `.txt`, `.md` and `.markdown` files, and the text layer of `.pdf`
+///    files (read in memory by [PdfTextExtractor], no OCR), into `file_index`
+///    and `knowledge_chunks` in the local brain; a PDF without a text layer
+///    is recorded in `file_index` with no chunks and shown as skipped;
 ///  * skips files whose SHA-256 content hash is unchanged;
-///  * stores a chunk embedding only when a loopback Ollama embedding client
-///    is supplied, otherwise search is keyword search;
-///  * makes no network request by itself: the only network path is the
-///    injected loopback-only embedding client.
+///  * stores a chunk embedding, with the model that made it, only when a
+///    loopback embedding client is set (found by [embeddingDetector]: Ollama
+///    or LM Studio on this machine), otherwise search is keyword search;
+///  * re-embeds a file whose chunks were embedded by another model, and uses
+///    vectors for search only when every passage has one from the current
+///    model, so vectors of different models are never mixed;
+///  * makes no network request by itself: the only network paths are the
+///    loopback-only detector and embedding client.
 library;
 
 import 'dart:convert';
@@ -20,7 +26,9 @@ import 'dart:math' as math;
 import 'package:crypto/crypto.dart';
 import 'package:drift/drift.dart';
 import 'package:pistisai/database/drift_local_brain.dart';
+import 'package:pistisai/services/documents/pdf_text_extractor.dart';
 import 'package:pistisai/services/knowledge/knowledge_embedding_client.dart';
+import 'package:pistisai/services/knowledge/knowledge_embedding_detector.dart';
 import 'package:pistisai/services/knowledge/knowledge_file_system.dart';
 
 /// Result of adding a folder.
@@ -44,12 +52,16 @@ class KnowledgeLimits {
     this.maxFilesPerFolder = 2000,
     this.chunkChars = 1000,
     this.chunkOverlapChars = 100,
+    this.maxPdfPages = 200,
   });
 
   final int maxFileBytes;
   final int maxFilesPerFolder;
   final int chunkChars;
   final int chunkOverlapChars;
+
+  /// A PDF with more pages is skipped (counted as too large).
+  final int maxPdfPages;
 }
 
 /// What an indexing run did.
@@ -62,6 +74,8 @@ class KnowledgeIndexReport {
     this.skippedOverLimit = 0,
     this.removed = 0,
     this.chunksEmbedded = 0,
+    this.skippedNoTextLayer = 0,
+    this.skippedUnreadable = 0,
   });
 
   final int indexed;
@@ -72,6 +86,12 @@ class KnowledgeIndexReport {
   final int removed;
   final int chunksEmbedded;
 
+  /// PDFs that opened but have no text layer (scanned); not indexed.
+  final int skippedNoTextLayer;
+
+  /// PDFs that are password protected or damaged; not indexed.
+  final int skippedUnreadable;
+
   KnowledgeIndexReport operator +(KnowledgeIndexReport o) =>
       KnowledgeIndexReport(
         indexed: indexed + o.indexed,
@@ -81,6 +101,8 @@ class KnowledgeIndexReport {
         skippedOverLimit: skippedOverLimit + o.skippedOverLimit,
         removed: removed + o.removed,
         chunksEmbedded: chunksEmbedded + o.chunksEmbedded,
+        skippedNoTextLayer: skippedNoTextLayer + o.skippedNoTextLayer,
+        skippedUnreadable: skippedUnreadable + o.skippedUnreadable,
       );
 }
 
@@ -121,9 +143,12 @@ class KnowledgeFolderStatus {
     required this.fileCount,
     required this.chunkCount,
     this.lastIndexedAt,
+    this.noTextLayerFiles = const [],
   });
 
   final String path;
+
+  /// Files with indexed text; PDFs without a text layer are not counted.
   final int fileCount;
   final int chunkCount;
 
@@ -131,24 +156,74 @@ class KnowledgeFolderStatus {
   /// Unchanged files are skipped, so this is the last run that changed
   /// something, not necessarily the last run.
   final DateTime? lastIndexedAt;
+
+  /// Real paths of PDFs in this folder that have no text layer (scanned) and
+  /// so are not searchable. Read from the local index, so it survives runs
+  /// that skip them as unchanged.
+  final List<String> noTextLayerFiles;
+}
+
+/// Which search the knowledge layer will use, for the settings screen.
+class KnowledgeSearchStatus {
+  const KnowledgeSearchStatus({
+    required this.mode,
+    this.provider,
+    this.model,
+    this.embeddedChunks = 0,
+    this.totalChunks = 0,
+  });
+
+  /// [KnowledgeSearchMode.semantic] only when a local embedding model is in
+  /// use and every passage has a vector from it.
+  final KnowledgeSearchMode mode;
+
+  /// The local server in use; null when none was found or it was set by hand.
+  final KnowledgeEmbeddingProvider? provider;
+
+  /// The embedding model in use; null when searching by keywords only.
+  final String? model;
+
+  /// Passages in permitted folders with a vector from [model], and all passages.
+  final int embeddedChunks;
+  final int totalChunks;
+
+  /// A model is in use but some passages still need a re-index to be embedded.
+  bool get partial => model != null && mode == KnowledgeSearchMode.keyword;
 }
 
 class KnowledgeBaseService {
   KnowledgeBaseService({
-    required LocalBrain brain,
+    required this._brain,
     KnowledgeFileSystem? fileSystem,
     KnowledgeEmbeddingClient? embeddingClient,
+    this.embeddingDetector,
+    PdfTextExtractor? pdfExtractor,
     this.limits = const KnowledgeLimits(),
-  })  : _brain = brain,
-        _fs = fileSystem ?? KnowledgeFileSystem.create(),
-        _embeddings = embeddingClient;
+  })  : _fs = fileSystem ?? KnowledgeFileSystem.create(),
+        _embeddings = embeddingClient,
+        _pdf = pdfExtractor ?? PdfTextExtractor.create();
 
-  static const Set<String> indexedExtensions = {'txt', 'md', 'markdown'};
+  static const Set<String> indexedExtensions = {'txt', 'md', 'markdown', 'pdf'};
+
+  /// `file_index.mime_type` of PDFs. A PDF row with no chunks is a PDF that
+  /// has no text layer.
+  static const String pdfMimeType = 'application/pdf';
 
   final LocalBrain _brain;
   final KnowledgeFileSystem _fs;
+  final PdfTextExtractor _pdf;
   final KnowledgeLimits limits;
+
+  /// Looks for a local embedding model; null means never look (keyword search
+  /// only). The app passes [detectLoopbackEmbedding].
+  final KnowledgeEmbeddingDetector? embeddingDetector;
   KnowledgeEmbeddingClient? _embeddings;
+  KnowledgeEmbeddingSelection? _selection;
+  Future<void>? _detecting;
+
+  /// Set when an embedding call failed in the current indexing run: the rest
+  /// of the run stores no vectors instead of waiting for every timeout.
+  bool _embeddingFailed = false;
 
   /// False on web: the feature is hidden there.
   bool get isSupported => _fs.isSupported;
@@ -161,6 +236,81 @@ class KnowledgeBaseService {
   /// Set or clear the loopback embedding client.
   void setEmbeddingClient(KnowledgeEmbeddingClient? client) {
     _embeddings = client;
+    _selection = null;
+  }
+
+  /// The local embedding server in use, if it was found by the detector.
+  KnowledgeEmbeddingProvider? get embeddingProvider => _selection?.provider;
+
+  /// The embedding model in use, null when searching by keywords only.
+  String? get embeddingModel => _embeddings?.model;
+
+  /// Asks [embeddingDetector] for a local embedding model and uses it, or
+  /// clears the client when none answers. Never throws; with no detector or
+  /// on web it does nothing. Concurrent calls share one detection.
+  Future<void> refreshEmbeddingSource() {
+    final detector = embeddingDetector;
+    if (detector == null || !isSupported) return Future<void>.value();
+    return _detecting ??= () async {
+      try {
+        KnowledgeEmbeddingSelection? found;
+        try {
+          found = await detector();
+        } catch (_) {
+          found = null;
+        }
+        if (found == null) {
+          setEmbeddingClient(null);
+        } else if (!found.sameAs(_selection)) {
+          _embeddings = found.client;
+          _selection = found;
+        }
+      } finally {
+        _detecting = null;
+      }
+    }();
+  }
+
+  /// What search will do now, and how many passages already have a vector
+  /// from the model in use.
+  Future<KnowledgeSearchStatus> searchStatus() async {
+    final client = _embeddings;
+    if (client == null) {
+      return const KnowledgeSearchStatus(mode: KnowledgeSearchMode.keyword);
+    }
+    final chunks = await _permittedChunks();
+    final embedded = chunks.where((c) => _hasVectorFrom(c, client)).length;
+    return KnowledgeSearchStatus(
+      mode: embedded == chunks.length
+          ? KnowledgeSearchMode.semantic
+          : KnowledgeSearchMode.keyword,
+      provider: _selection?.provider,
+      model: client.model,
+      embeddedChunks: embedded,
+      totalChunks: chunks.length,
+    );
+  }
+
+  static bool _hasVectorFrom(
+          KnowledgeChunk c, KnowledgeEmbeddingClient client) =>
+      c.embedding != null && c.embeddingModel == client.model;
+
+  Future<List<KnowledgeChunk>> _permittedChunks() async {
+    final permitted = (await listFolders()).toSet();
+    return (await _brain.select(_brain.knowledgeChunks).get())
+        .where((c) => permitted.contains(c.folderPath))
+        .toList();
+  }
+
+  /// True when a file's passages need (re-)embedding with the current model:
+  /// no vector yet, or a vector made by another model.
+  Future<bool> _needsEmbeddings(String real) async {
+    final client = _embeddings;
+    if (client == null || _embeddingFailed) return false;
+    final rows = await (_brain.select(_brain.knowledgeChunks)
+          ..where((t) => t.filePath.equals(real)))
+        .get();
+    return rows.any((c) => !_hasVectorFrom(c, client));
   }
 
   // ------------------------------------------------------------ permission
@@ -179,7 +329,19 @@ class KnowledgeBaseService {
     final chunks = await _brain.select(_brain.knowledgeChunks).get();
     final out = <KnowledgeFolderStatus>[];
     for (final root in folders) {
-      final own = files.where((f) => isWithin(root, f.path)).toList();
+      final inFolder = files.where((f) => isWithin(root, f.path)).toList();
+      final withChunks = <String>{
+        for (final c in chunks)
+          if (c.folderPath == root) c.filePath,
+      };
+      final noText = [
+        for (final f in inFolder)
+          if (f.mimeType == pdfMimeType && !withChunks.contains(f.path)) f.path,
+      ]..sort();
+      final own = [
+        for (final f in inFolder)
+          if (!noText.contains(f.path)) f,
+      ];
       DateTime? last;
       for (final f in own) {
         if (last == null || f.indexedAt.isAfter(last)) last = f.indexedAt;
@@ -189,6 +351,7 @@ class KnowledgeBaseService {
         fileCount: own.length,
         chunkCount: chunks.where((c) => c.folderPath == root).length,
         lastIndexedAt: last,
+        noTextLayerFiles: noText,
       ));
     }
     return out;
@@ -253,16 +416,22 @@ class KnowledgeBaseService {
   // -------------------------------------------------------------- indexing
 
   Future<KnowledgeIndexReport> indexAll() async {
+    _embeddingFailed = false;
     var total = const KnowledgeIndexReport();
     for (final root in await listFolders()) {
-      total = total + await indexFolder(root);
+      total = total + await _indexFolder(root);
     }
     return total;
   }
 
   /// Indexes one permitted folder. Throws [StateError] for a folder that was
   /// not added, or whose real path changed since it was added.
-  Future<KnowledgeIndexReport> indexFolder(String root) async {
+  Future<KnowledgeIndexReport> indexFolder(String root) {
+    _embeddingFailed = false;
+    return _indexFolder(root);
+  }
+
+  Future<KnowledgeIndexReport> _indexFolder(String root) async {
     if (!isSupported) return const KnowledgeIndexReport();
     final folders = await listFolders();
     if (!folders.contains(root)) {
@@ -275,7 +444,7 @@ class KnowledgeBaseService {
     }
 
     var indexed = 0, unchanged = 0, tooLarge = 0, outside = 0, over = 0;
-    var embedded = 0;
+    var embedded = 0, noTextLayer = 0, unreadable = 0;
     final seen = <String>{};
 
     // Sorted by path (case-sensitive) so that, when the file-count limit
@@ -313,13 +482,43 @@ class KnowledgeBaseService {
       final existing = await (_brain.select(_brain.fileIndex)
             ..where((t) => t.path.equals(real)))
           .getSingleOrNull();
-      if (existing != null && existing.contentHash == hash) {
+      if (existing != null &&
+          existing.contentHash == hash &&
+          !await _needsEmbeddings(real)) {
         unchanged++;
         continue;
       }
-      var text = utf8.decode(bytes, allowMalformed: true);
-      if (text.contains('\u0000')) continue; // binary, not text
-      if (text.startsWith('\uFEFF')) text = text.substring(1);
+      final isPdf = _extension(real) == 'pdf';
+      var text = '';
+      if (isPdf) {
+        final extraction = await _pdf.extract(
+          Uint8List.fromList(bytes),
+          maxPages: limits.maxPdfPages,
+        );
+        switch (extraction.status) {
+          case PdfExtractionStatus.text:
+            text = extraction.text.replaceAll('\u0000', '');
+          case PdfExtractionStatus.noTextLayer:
+            // Remembered with no chunks so the next run skips it as
+            // unchanged and the settings screen can list it.
+            await _storeFileRow(real, info, bytes.length, hash, isPdf: true);
+            noTextLayer++;
+            continue;
+          case PdfExtractionStatus.tooManyPages:
+            seen.remove(real);
+            tooLarge++;
+            continue;
+          case PdfExtractionStatus.unreadable:
+          case PdfExtractionStatus.unsupported:
+            seen.remove(real);
+            unreadable++;
+            continue;
+        }
+      } else {
+        text = utf8.decode(bytes, allowMalformed: true);
+        if (text.contains('\u0000')) continue; // binary, not text
+        if (text.startsWith('\uFEFF')) text = text.substring(1);
+      }
       final spans = chunk(text,
           maxChars: limits.chunkChars, overlap: limits.chunkOverlapChars);
       final rows = <KnowledgeChunksCompanion>[];
@@ -328,7 +527,12 @@ class KnowledgeBaseService {
         final piece = text.substring(s.start, s.end);
         List<double>? vector;
         final client = _embeddings;
-        if (client != null) vector = await client.embed(piece);
+        if (client != null && !_embeddingFailed) {
+          vector = await client.embed(piece);
+          // Fail closed: one failure or timeout ends embedding for this run;
+          // the rest is stored for keyword search and retried next run.
+          if (vector == null) _embeddingFailed = true;
+        }
         if (vector != null) embedded++;
         rows.add(KnowledgeChunksCompanion.insert(
           folderPath: root,
@@ -338,7 +542,7 @@ class KnowledgeBaseService {
           endOffset: s.end,
           chunkText: piece,
           embedding: Value(vector == null ? null : jsonEncode(vector)),
-          embeddingModel: Value(vector == null ? null : _embeddings?.model),
+          embeddingModel: Value(vector == null ? null : client?.model),
         ));
       }
       await _brain.transaction(() async {
@@ -346,23 +550,7 @@ class KnowledgeBaseService {
               ..where((t) => t.filePath.equals(real)))
             .go();
         await _brain.batch((b) => b.insertAll(_brain.knowledgeChunks, rows));
-        await (_brain.delete(_brain.fileIndex)
-              ..where((t) => t.path.equals(real)))
-            .go();
-        await _brain.into(_brain.fileIndex).insert(
-              FileIndexCompanion.insert(
-                path: real,
-                filename: _basename(real),
-                extension: Value(_extension(real)),
-                size: Value(bytes.length),
-                modifiedAt: Value(info.modifiedAt),
-                contentHash: Value(hash),
-                mimeType: Value(_extension(real) == 'txt'
-                    ? 'text/plain'
-                    : 'text/markdown'),
-                parentPath: Value(_dirname(real)),
-              ),
-            );
+        await _upsertFileRow(real, info, bytes.length, hash, isPdf: isPdf);
       });
       indexed++;
     }
@@ -392,31 +580,74 @@ class KnowledgeBaseService {
       skippedOverLimit: over,
       removed: removed,
       chunksEmbedded: embedded,
+      skippedNoTextLayer: noTextLayer,
+      skippedUnreadable: unreadable,
     );
+  }
+
+  /// Stores a file row with no chunks (a PDF without a text layer), dropping
+  /// chunks left from an earlier version of the file.
+  Future<void> _storeFileRow(
+    String real,
+    KnowledgeFileInfo info,
+    int size,
+    String hash, {
+    required bool isPdf,
+  }) =>
+      _brain.transaction(() async {
+        await (_brain.delete(_brain.knowledgeChunks)
+              ..where((t) => t.filePath.equals(real)))
+            .go();
+        await _upsertFileRow(real, info, size, hash, isPdf: isPdf);
+      });
+
+  Future<void> _upsertFileRow(
+    String real,
+    KnowledgeFileInfo info,
+    int size,
+    String hash, {
+    required bool isPdf,
+  }) async {
+    await (_brain.delete(_brain.fileIndex)..where((t) => t.path.equals(real)))
+        .go();
+    await _brain.into(_brain.fileIndex).insert(
+          FileIndexCompanion.insert(
+            path: real,
+            filename: _basename(real),
+            extension: Value(_extension(real)),
+            size: Value(size),
+            modifiedAt: Value(info.modifiedAt),
+            contentHash: Value(hash),
+            mimeType: Value(isPdf
+                ? pdfMimeType
+                : _extension(real) == 'txt'
+                    ? 'text/plain'
+                    : 'text/markdown'),
+            parentPath: Value(_dirname(real)),
+          ),
+        );
   }
 
   // ---------------------------------------------------------------- search
 
   /// Searches permitted folders. Uses embeddings when a loopback embedding
-  /// client is set and the stored chunks have vectors from the same model;
-  /// otherwise keyword search. [KnowledgeSearchResponse.mode] says which.
+  /// client is set and every stored passage has a vector from that same model
+  /// (vectors of different models are never compared, and no passage is left
+  /// out of the ranking); otherwise keyword search.
+  /// [KnowledgeSearchResponse.mode] says which.
   Future<KnowledgeSearchResponse> search(String query, {int limit = 5}) async {
     final trimmed = query.trim();
     if (trimmed.isEmpty || limit <= 0) {
       return const KnowledgeSearchResponse(
           mode: KnowledgeSearchMode.keyword, results: []);
     }
-    final permitted = (await listFolders()).toSet();
-    final chunks = (await _brain.select(_brain.knowledgeChunks).get())
-        .where((c) => permitted.contains(c.folderPath))
-        .toList();
+    final chunks = await _permittedChunks();
 
     final client = _embeddings;
     if (client != null) {
-      final withVectors = chunks
-          .where((c) => c.embedding != null && c.embeddingModel == client.model)
-          .toList();
-      if (withVectors.isNotEmpty) {
+      final withVectors =
+          chunks.where((c) => _hasVectorFrom(c, client)).toList();
+      if (withVectors.isNotEmpty && withVectors.length == chunks.length) {
         final q = await client.embed(trimmed);
         if (q != null) {
           final scored = <KnowledgeSearchResult>[];

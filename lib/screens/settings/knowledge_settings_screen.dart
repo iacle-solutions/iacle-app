@@ -6,12 +6,22 @@ import '../../config/theme.dart';
 import '../../di/locator.dart';
 import '../../l10n/app_localizations.dart';
 import '../../services/knowledge/knowledge_base_service.dart';
+import '../../services/knowledge/knowledge_embedding_detector.dart';
+import '../../services/settings_preference_service.dart';
 
 /// Settings page for the permissioned business knowledge layer (#1178):
 /// add or remove the folders that may be indexed, see what is indexed and
 /// re-index. Only the chosen folders are read; the index stays on this device.
 class KnowledgeSettingsScreen extends StatefulWidget {
-  const KnowledgeSettingsScreen({super.key, this.service, this.pickDirectory});
+  const KnowledgeSettingsScreen({
+    super.key,
+    this.service,
+    this.pickDirectory,
+    this.preferences,
+  });
+
+  /// Holds the "Use my documents" setting; defaults to the app's settings.
+  final SettingsPreferenceService? preferences;
 
   /// Defaults to the registered [KnowledgeBaseService].
   final KnowledgeBaseService? service;
@@ -29,8 +39,13 @@ class _KnowledgeSettingsScreenState extends State<KnowledgeSettingsScreen> {
   KnowledgeBaseService? _service;
   List<KnowledgeFolderStatus> _folders = const [];
   KnowledgeIndexReport? _lastRun;
+  KnowledgeSearchStatus? _searchStatus;
+  bool _checkingEmbeddings = false;
   String? _busyFolder; // folder path being indexed, '*' for all
   bool _loaded = false;
+  bool _useDocuments = false;
+  late final SettingsPreferenceService _preferences =
+      widget.preferences ?? SettingsPreferenceService();
 
   @override
   void initState() {
@@ -40,6 +55,44 @@ class _KnowledgeSettingsScreenState extends State<KnowledgeSettingsScreen> {
             ? serviceLocator.get<KnowledgeBaseService>()
             : null);
     _refresh();
+    _loadUseDocuments();
+    _recheckEmbeddings();
+  }
+
+  /// Looks again for a local embedding model (loopback only) and shows what
+  /// search will use.
+  Future<void> _recheckEmbeddings() async {
+    final service = _service;
+    if (service == null || !service.isSupported || _checkingEmbeddings) return;
+    setState(() => _checkingEmbeddings = true);
+    try {
+      await service.refreshEmbeddingSource();
+      final status = await service.searchStatus();
+      if (mounted) setState(() => _searchStatus = status);
+    } finally {
+      if (mounted) setState(() => _checkingEmbeddings = false);
+    }
+  }
+
+  Future<void> _loadUseDocuments() async {
+    bool value;
+    try {
+      value = await _preferences.isUseDocumentsInChatEnabled();
+    } catch (_) {
+      value = false;
+    }
+    if (mounted) setState(() => _useDocuments = value);
+  }
+
+  Future<void> _setUseDocuments(bool value) async {
+    final l10n = AppLocalizations.of(context);
+    try {
+      await _preferences.setUseDocumentsInChatEnabled(value);
+    } catch (_) {
+      if (mounted) _toast(l10n.knowledgeUseDocumentsSaveFailed);
+      return;
+    }
+    if (mounted) setState(() => _useDocuments = value);
   }
 
   bool get _supported => _service?.isSupported ?? false;
@@ -51,9 +104,11 @@ class _KnowledgeSettingsScreenState extends State<KnowledgeSettingsScreen> {
       return;
     }
     final folders = await service.folderStatuses();
+    final status = await service.searchStatus();
     if (!mounted) return;
     setState(() {
       _folders = folders;
+      _searchStatus = status;
       _loaded = true;
     });
   }
@@ -121,6 +176,8 @@ class _KnowledgeSettingsScreenState extends State<KnowledgeSettingsScreen> {
     final l10n = AppLocalizations.of(context);
     setState(() => _busyFolder = path ?? '*');
     try {
+      // Pick up an embedding model started since the page opened.
+      await service.refreshEmbeddingSource();
       final report = path == null
           ? await service.indexAll()
           : await service.indexFolder(path);
@@ -133,6 +190,30 @@ class _KnowledgeSettingsScreenState extends State<KnowledgeSettingsScreen> {
     }
     await _refresh();
   }
+
+  String _providerName(AppLocalizations l10n, KnowledgeEmbeddingProvider? p) =>
+      switch (p) {
+        KnowledgeEmbeddingProvider.ollama => 'Ollama',
+        KnowledgeEmbeddingProvider.lmStudio => 'LM Studio',
+        null => l10n.knowledgeEmbeddingLocalServer,
+      };
+
+  /// Says which search is in use: keywords only, local embeddings, or a model
+  /// found whose vectors do not cover every passage yet.
+  String _searchModeText(AppLocalizations l10n) {
+    final st = _searchStatus;
+    final model = st?.model;
+    if (st == null || model == null) return l10n.knowledgeSearchKeyword;
+    final provider = _providerName(l10n, st.provider);
+    if (st.mode == KnowledgeSearchMode.semantic) {
+      return l10n.knowledgeSearchSemantic(provider, model);
+    }
+    return l10n.knowledgeSearchPartial(
+        provider, model, st.embeddedChunks, st.totalChunks);
+  }
+
+  String _fileName(String path) =>
+      path.split(RegExp(r'[\\/]')).where((s) => s.isNotEmpty).last;
 
   String _when(BuildContext context, DateTime t) {
     final m = MaterialLocalizations.of(context);
@@ -237,6 +318,20 @@ class _KnowledgeSettingsScreenState extends State<KnowledgeSettingsScreen> {
                                 _when(context, f.lastIndexedAt!)),
                         style: theme.textTheme.bodySmall,
                       ),
+                      if (f.noTextLayerFiles.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          l10n.knowledgeFolderNoTextLayer(
+                              f.noTextLayerFiles.length),
+                          style: theme.textTheme.bodySmall,
+                        ),
+                        for (final p in f.noTextLayerFiles.take(10))
+                          Text(
+                            l10n.knowledgeFileNoTextLayer(_fileName(p)),
+                            style: theme.textTheme.bodySmall,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                      ],
                       const SizedBox(height: 8),
                       Wrap(
                         spacing: 8,
@@ -267,23 +362,41 @@ class _KnowledgeSettingsScreenState extends State<KnowledgeSettingsScreen> {
                 _lastRun!.removed,
                 _lastRun!.skippedTooLarge +
                     _lastRun!.skippedOutsideFolder +
-                    _lastRun!.skippedOverLimit,
+                    _lastRun!.skippedOverLimit +
+                    _lastRun!.skippedNoTextLayer +
+                    _lastRun!.skippedUnreadable,
               )),
+              if (_lastRun!.skippedUnreadable > 0)
+                Text(l10n.knowledgeLastRunUnreadable(
+                    _lastRun!.skippedUnreadable)),
             ],
             const SizedBox(height: 16),
-            if (service != null)
-              Text(
-                service.searchMode == KnowledgeSearchMode.semantic
-                    ? l10n.knowledgeSearchSemantic
-                    : l10n.knowledgeSearchKeyword,
+            if (service != null) Text(_searchModeText(l10n)),
+            const SizedBox(height: 4),
+            Text(l10n.knowledgeEmbeddingNote, style: theme.textTheme.bodySmall),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton(
+                onPressed: _checkingEmbeddings || _busyFolder != null
+                    ? null
+                    : _recheckEmbeddings,
+                child: Text(l10n.knowledgeEmbeddingRecheck),
               ),
+            ),
             const SizedBox(height: 8),
             Text(l10n.knowledgeLimits, style: theme.textTheme.bodySmall),
             const SizedBox(height: 4),
-            Text(l10n.knowledgePdfNotSupported,
-                style: theme.textTheme.bodySmall),
+            Text(l10n.knowledgePdfNote, style: theme.textTheme.bodySmall),
             const SizedBox(height: 4),
-            Text(l10n.knowledgeChatNotConnected,
+            const SizedBox(height: 8),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(l10n.knowledgeUseDocumentsTitle),
+              subtitle: Text(l10n.knowledgeUseDocumentsSubtitle),
+              value: _useDocuments,
+              onChanged: _setUseDocuments,
+            ),
+            Text(l10n.knowledgeUseDocumentsCloudNote,
                 style: theme.textTheme.bodySmall),
           ],
         ],
