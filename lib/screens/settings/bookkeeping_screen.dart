@@ -10,12 +10,22 @@ import '../../services/bookkeeping/bookkeeping_csv_exporter.dart';
 import '../../services/bookkeeping/bookkeeping_entry.dart';
 import '../../services/bookkeeping/bookkeeping_service.dart';
 import '../../services/bookkeeping/chart_of_accounts.dart';
+import '../../services/bookkeeping/local_category_model.dart';
 import '../../services/bookkeeping/receipt_parser.dart';
+import '../../services/documents/pdf_text_extractor.dart';
 import '../../services/vision/ocr_engine_service.dart';
 import '../../utils/file_download_helper.dart';
 
 /// Local bookkeeping: import receipts and a bank CSV, review and confirm each
 /// draft, then export the confirmed ones as CSV. Nothing leaves the device.
+/// File extensions offered by the receipt picker. PDF is left out on web,
+/// where PDF text cannot be read, so the control does not promise it.
+@visibleForTesting
+List<String> receiptPickerExtensions({bool web = kIsWeb}) => <String>[
+      ...receiptImageExtensions,
+      if (!web) 'pdf',
+    ];
+
 class BookkeepingScreen extends StatefulWidget {
   const BookkeepingScreen({super.key, this.service, this.pickFiles});
 
@@ -48,6 +58,10 @@ class _BookkeepingScreenState extends State<BookkeepingScreen> {
     return BookkeepingService(
       storage: PreferencesBookkeepingStorage(),
       reader: kIsWeb ? null : reader,
+      // Loopback-only; the web build has no local model path.
+      categoryModel: kIsWeb ? null : LoopbackCategoryModel(),
+      // Local, in-memory PDF text; unsupported (and not offered) on web.
+      pdfExtractor: PdfTextExtractor.create(),
       french: french,
     );
   }
@@ -95,6 +109,12 @@ class _BookkeepingScreenState extends State<BookkeepingScreen> {
     switch (s.reason) {
       case ImportSkipReason.pdfNotSupported:
         return l10n.bookkeepingSkippedPdf(s.name);
+      case ImportSkipReason.pdfNoTextLayer:
+        return l10n.bookkeepingSkippedPdfNoText(s.name);
+      case ImportSkipReason.pdfUnreadable:
+        return l10n.bookkeepingSkippedPdfUnreadable(s.name);
+      case ImportSkipReason.pdfTooManyPages:
+        return l10n.bookkeepingSkippedPdfTooLong(s.name);
       case ImportSkipReason.ocrUnavailable:
         return l10n.bookkeepingSkippedOcr(s.name);
       case ImportSkipReason.noText:
@@ -121,23 +141,18 @@ class _BookkeepingScreenState extends State<BookkeepingScreen> {
     setState(() => _busy = true);
     try {
       final files = await _pick(<file_selector.XTypeGroup>[
-        const file_selector.XTypeGroup(
+        file_selector.XTypeGroup(
           label: 'Receipts',
-          extensions: <String>[
-            'png',
-            'jpg',
-            'jpeg',
-            'bmp',
-            'tif',
-            'tiff',
-            'webp',
-            'pdf',
-          ],
+          extensions: receiptPickerExtensions(),
         ),
       ], true);
       if (files.isEmpty) return;
+      final byPath = <String, file_selector.XFile>{
+        for (final f in files) f.path: f,
+      };
       final report = await _service!.importReceipts(
         <String, String>{for (final f in files) f.name: f.path},
+        readBytes: (path) => byPath[path]!.readAsBytes(),
       );
       if (mounted) _report(l10n, report);
     } catch (e) {
@@ -281,6 +296,17 @@ class _BookkeepingScreenState extends State<BookkeepingScreen> {
     );
   }
 
+  String _suggestedLabel(AppLocalizations l10n, CategorySource? source) {
+    switch (source) {
+      case CategorySource.localModel:
+        return l10n.bookkeepingSuggestedByModel;
+      case CategorySource.rules:
+        return l10n.bookkeepingSuggestedByRules;
+      case null:
+        return l10n.bookkeepingSuggested;
+    }
+  }
+
   Widget _entryCard(
       AppLocalizations l10n, BookkeepingService s, BookkeepingEntry e) {
     String category = l10n.bookkeepingUncategorised;
@@ -301,7 +327,7 @@ class _BookkeepingScreenState extends State<BookkeepingScreen> {
                 '(GST ${_money(e.gstCents)}, QST ${_money(e.qstCents)})'),
             Text(category +
                 (e.categorySuggested
-                    ? '  (${l10n.bookkeepingSuggested})'
+                    ? '  (${_suggestedLabel(l10n, e.categorySource)})'
                     : '')),
             Text(e.sourceReference,
                 style: Theme.of(context).textTheme.bodySmall),

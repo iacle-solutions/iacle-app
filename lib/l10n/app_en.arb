@@ -1899,9 +1899,16 @@
   "eventsWaiting": "Waiting for agent events…",
   "guiTitle": "GUI Automation",
   "guiActionsUnavailable": "GUI control is off for this runtime. The runtime plugin does that work, and this runtime has none.",
-  "guiLocalRuntime": "Hermes computer-use tools do GUI control. This app does not capture the screen or send it anywhere.",
-  "guiHarnessConsent": "Allow the runtime plugin to use its GUI tools",
-  "guiHarnessAllowed": "Allowed. The runtime plugin does the work. This app does not capture the screen.",
+  "guiLocalRuntime": "The Hermes computer-use tool is blocked. Desktop control goes through the {product} plugin, and you approve every action in this app. Those controls are not available yet. This app does not capture the screen or send it anywhere.",
+  "@guiLocalRuntime": {
+    "placeholders": {
+      "product": {
+        "type": "String"
+      }
+    }
+  },
+  "guiHarnessConsent": "Allow the runtime plugin to use its other screenshot tools",
+  "guiHarnessAllowed": "Allowed for the other screenshot tools only. The Hermes computer-use tool stays blocked. This app does not capture the screen.",
   "guiAuditUnavailable": "GUI control stays off because the audit log could not be written.",
   "guiStateUnavailable": "Screen control stays off. This app cannot reach the Hermes folder where the plugin reads this setting.",
   "guiStateWriteFailed": "The setting could not be saved, so screen control stays as it was.",
@@ -2389,6 +2396,68 @@
   "@approvalCategoryDeletion": {
     "description": "Label for an agent tool call that deletes data."
   },
+  "approvalCategoryDesktopInput": "Control the desktop",
+  "@approvalCategoryDesktopInput": {
+    "description": "Label for a request to click, type or press keys in another application."
+  },
+  "desktopInputApprovalHeading": "{requester} wants to do this on your desktop",
+  "@desktopInputApprovalHeading": {
+    "description": "Heading of the approval card for one desktop action. {requester} is the name of the program that asked.",
+    "placeholders": {"requester": {"type": "String"}}
+  },
+  "desktopInputApp": "Application",
+  "@desktopInputApp": {
+    "description": "Card row: the application the action goes to."
+  },
+  "desktopInputWindow": "Window",
+  "@desktopInputWindow": {
+    "description": "Card row: the window the action goes to."
+  },
+  "desktopInputAction": "Action",
+  "@desktopInputAction": {
+    "description": "Card row: the kind of action."
+  },
+  "desktopInputTarget": "Element",
+  "@desktopInputTarget": {
+    "description": "Card row: the element the action hits."
+  },
+  "desktopInputText": "Text to type (exactly as it will be typed)",
+  "@desktopInputText": {
+    "description": "Card row: the full text that will be typed."
+  },
+  "desktopInputKeys": "Key combination",
+  "@desktopInputKeys": {
+    "description": "Card row: the key chord that will be pressed."
+  },
+  "desktopInputNotReported": "(not reported)",
+  "@desktopInputNotReported": {
+    "description": "Shown when the system did not report a value."
+  },
+  "desktopInputKindClick": "Click",
+  "@desktopInputKindClick": {
+    "description": "Kind of desktop action."
+  },
+  "desktopInputKindTypeText": "Type text",
+  "@desktopInputKindTypeText": {
+    "description": "Kind of desktop action."
+  },
+  "desktopInputKindKeyChord": "Press keys",
+  "@desktopInputKindKeyChord": {
+    "description": "Kind of desktop action."
+  },
+  "desktopInputKindScroll": "Scroll",
+  "@desktopInputKindScroll": {
+    "description": "Kind of desktop action."
+  },
+  "desktopInputTargetValue": "{role}: {name}",
+  "@desktopInputTargetValue": {
+    "description": "Card value: element role and name.",
+    "placeholders": {"role": {"type": "String"}, "name": {"type": "String"}}
+  },
+  "desktopInputOnceNotice": "Approving allows this one action only. The next action asks again.",
+  "@desktopInputOnceNotice": {
+    "description": "Explains that an approval covers one desktop action."
+  },
   "approvalToolLine": "Tool: {tool}",
   "@approvalToolLine": {
     "description": "Names the agent tool waiting for approval.",
@@ -2675,6 +2744,46 @@
   "connectorsReconnect": "Reconnect",
   "connectorsActionNotAvailable": "Not available yet",
   "connectorsReadOnlyNote": "Read-only. Nothing is sent.",
+  "emailTriageTitle": "Email triage",
+  "emailTriageUnavailable": "Email triage does not run yet. Connecting a mailbox only lets {product} read it when asked; no email is read or classified until triage is switched on in a later update.",
+  "@emailTriageUnavailable": {
+    "placeholders": {
+      "product": {
+        "type": "String"
+      }
+    }
+  },
+  "emailTriageSlackToggle": "Post triage results to Slack",
+  "emailTriageSlackOffHint": "Off by default. While off, nothing is sent to Slack.",
+  "emailTriageSlackNeedsWebhook": "Save a Slack webhook URL below to turn this on.",
+  "emailTriageSlackExplain": "When on, each triage decision is posted to your Slack channel through the incoming webhook you save below, at hooks.slack.com. The post has the category, how it was decided and a short reference. It never has the subject, sender or body.",
+  "emailTriageWebhookLabel": "Slack incoming webhook URL",
+  "emailTriageWebhookSave": "Save webhook",
+  "emailTriageWebhookRemove": "Remove webhook",
+  "emailTriageWebhookSaved": "Webhook saved on this device.",
+  "emailTriageWebhookRemoved": "Webhook removed. Posting to Slack is off.",
+  "emailTriageWebhookInvalid": "Only https://hooks.slack.com/services/... addresses are accepted.",
+  "emailTriageSaveFailed": "Could not save to secure storage on this device. The change was not saved.",
+  "emailTriagePreviewTitle": "Preview of a Slack post",
+  "emailTriageCategoryUrgent": "Urgent",
+  "emailTriageCategoryRoutine": "Routine",
+  "emailTriageCategorySpam": "Spam",
+  "emailTriageSourceRules": "keyword rules",
+  "emailTriageSourceModel": "local model",
+  "emailTriageSlackText": "Email triage: {category} (decided by {source}). Ref {ref}.",
+  "@emailTriageSlackText": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      },
+      "ref": {
+        "type": "String"
+      }
+    }
+  },
   "accountDeletionTitle": "Delete my account",
   "accountDeletionSubtitle": "Permanently delete your {product} cloud account and its server data.",
   "@accountDeletionSubtitle": {
@@ -2963,7 +3072,7 @@
   "configPageBookkeepingSubtitle": "Receipts and bank CSV into reviewed drafts",
   "bookkeepingTitle": "Bookkeeping drafts",
   "bookkeepingLocalNote": "Everything stays on this device. Nothing is posted or sent: only drafts you confirm are exported to a CSV file you save.",
-  "bookkeepingOcrNote": "Receipt text is read on this device from images (PNG, JPG, and similar). Text recognition is not available on every platform, and PDFs cannot be read yet. Suggested categories come from keyword rules, not from a model.",
+  "bookkeepingOcrNote": "Receipt text is read on this device from images (PNG, JPG, and similar) and from PDFs that contain text. Scanned PDFs without a text layer cannot be read, and PDFs are not available in the web version. Text recognition is not available on every platform. Suggested categories come from a model running on this computer when one is found, otherwise from keyword rules. They are never sent to a cloud service.",
   "bookkeepingImportReceipts": "Import receipts",
   "bookkeepingImportBankCsv": "Import bank CSV",
   "bookkeepingExportConfirmed": "Export confirmed ({count})",
@@ -2975,6 +3084,8 @@
   "bookkeepingChartOfAccounts": "Chart of accounts",
   "bookkeepingEmpty": "No drafts yet. Import receipt images or a bank CSV.",
   "bookkeepingSuggested": "Suggested",
+  "bookkeepingSuggestedByModel": "Suggested by the local model",
+  "bookkeepingSuggestedByRules": "Suggested by keyword rules",
   "bookkeepingConfirmed": "Confirmed",
   "bookkeepingNeedsReview": "Needs review",
   "bookkeepingConfirm": "Confirm",
@@ -2998,8 +3109,26 @@
       "count": {"type": "int"}
     }
   },
-  "bookkeepingSkippedPdf": "{name}: PDF text cannot be read yet, not imported.",
+  "bookkeepingSkippedPdf": "{name}: PDF text cannot be read on this platform, not imported.",
   "@bookkeepingSkippedPdf": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "bookkeepingSkippedPdfNoText": "{name}: this PDF has no text layer (for example a scan). Scanned PDFs cannot be read; import a photo of the receipt instead. Not imported.",
+  "@bookkeepingSkippedPdfNoText": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "bookkeepingSkippedPdfUnreadable": "{name}: the PDF is password protected, damaged or could not be opened, not imported.",
+  "@bookkeepingSkippedPdfUnreadable": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "bookkeepingSkippedPdfTooLong": "{name}: the PDF has too many pages for a receipt, not imported.",
+  "@bookkeepingSkippedPdfTooLong": {
     "placeholders": {
       "name": {"type": "String"}
     }
@@ -3261,11 +3390,36 @@
   "knowledgeNeverIndexed": "Nothing indexed yet",
   "knowledgeLastRun": "Last re-index: {indexed} new or changed, {unchanged} unchanged, {removed} removed, {skipped} skipped",
   "@knowledgeLastRun": {"placeholders": {"indexed": {"type": "int"}, "unchanged": {"type": "int"}, "removed": {"type": "int"}, "skipped": {"type": "int"}}},
-  "knowledgeSearchKeyword": "Search mode: keywords. Local embeddings are not turned on.",
-  "knowledgeSearchSemantic": "Search mode: local embeddings.",
-  "knowledgeLimits": "Plain text and Markdown files (.txt, .md) only, up to 1 MiB each and 2000 files per folder. Links that lead outside a folder are skipped.",
-  "knowledgePdfNotSupported": "PDF files are not indexed yet.",
-  "knowledgeChatNotConnected": "Chat does not use these documents yet, so no answer cites them yet.",
+  "knowledgeSearchKeyword": "Search mode: keywords only. No embedding model was found on this computer (Ollama or LM Studio), so nothing is embedded.",
+  "knowledgeSearchSemantic": "Search mode: local embeddings, {provider}, model {model}. Passages are embedded on this computer only.",
+  "@knowledgeSearchSemantic": {"placeholders": {"provider": {"type": "String"}, "model": {"type": "String"}}},
+  "knowledgeSearchPartial": "An embedding model was found on this computer ({provider}, model {model}), but only {embedded} of {total} passages are embedded with it. Search uses keywords until you re-index.",
+  "@knowledgeSearchPartial": {"placeholders": {"provider": {"type": "String"}, "model": {"type": "String"}, "embedded": {"type": "int"}, "total": {"type": "int"}}},
+  "knowledgeEmbeddingLocalServer": "a local server",
+  "knowledgeEmbeddingNote": "Embeddings come from a model server on this computer (Ollama or LM Studio, loopback addresses only). Nothing is sent to the cloud. If none is found, or it stops answering, the app uses keyword search without an error.",
+  "knowledgeEmbeddingRecheck": "Look for an embedding model again",
+  "knowledgeLimits": "Plain text, Markdown and PDF files (.txt, .md, .pdf), up to 1 MiB each and 2000 files per folder. PDFs of more than 200 pages are skipped. Links that lead outside a folder are skipped.",
+  "knowledgePdfNote": "PDFs are indexed from their text layer, read on this device. Scanned PDFs made of images have no text layer and are skipped: text inside images is not read.",
+  "knowledgeFolderNoTextLayer": "{count, plural, =1{1 PDF has no text layer and is not searchable} other{{count} PDFs have no text layer and are not searchable}}",
+  "@knowledgeFolderNoTextLayer": {"placeholders": {"count": {"type": "int"}}},
+  "knowledgeFileNoTextLayer": "{name}: no text layer (scanned)",
+  "@knowledgeFileNoTextLayer": {"placeholders": {"name": {"type": "String"}}},
+  "knowledgeLastRunUnreadable": "{count, plural, =1{1 PDF could not be read (password protected or damaged)} other{{count} PDFs could not be read (password protected or damaged)}}",
+  "@knowledgeLastRunUnreadable": {"placeholders": {"count": {"type": "int"}}},
+  "knowledgeUseDocumentsTitle": "Use my documents in chat",
+  "knowledgeUseDocumentsSubtitle": "Off by default. When on, each chat message is looked up in the folders above on this device, and the best matching passages are sent to your agent with the message. The reply lists them.",
+  "knowledgeUseDocumentsCloudNote": "While Cloud services are off, no document text is sent: the app cannot verify that your agent's model runs on this device.",
+  "knowledgeUseDocumentsSaveFailed": "The setting could not be saved.",
+  "knowledgeSourcesTitle": "Sources sent with this message",
+  "knowledgeSourceLine": "[{n}] {file}, characters {start}-{end}",
+  "@knowledgeSourceLine": {"placeholders": {"n": {"type": "int"}, "file": {"type": "String"}, "start": {"type": "int"}, "end": {"type": "int"}}},
+  "knowledgeSourceCited": "cited in the reply",
+  "knowledgeSourceNotCited": "sent, not cited",
+  "knowledgeUnknownMarkers": "The reply mentions {markers}, which were not among the passages sent.",
+  "@knowledgeUnknownMarkers": {"placeholders": {"markers": {"type": "String"}}},
+  "knowledgeNoticeCloudOff": "\"Use my documents\" is on, but Cloud services are off and the app cannot verify that your agent's model runs on this device, so no document text was sent.",
+  "knowledgeNoticeNoPassages": "No passage in your allowed folders matched this message, so no document text was sent.",
+  "knowledgeNoticeUnavailable": "Searching your documents failed, so no document text was sent.",
   "knowledgeAddedFolder": "Folder added. Re-index to read it.",
   "knowledgeAlreadyPermitted": "This folder is already allowed.",
   "knowledgeOverlaps": "This folder overlaps a folder that is already allowed.",
@@ -3277,5 +3431,55 @@
   "knowledgeReindexing": "Indexing...",
   "knowledgeRemoveConfirmTitle": "Remove this folder?",
   "knowledgeRemoveConfirmBody": "Its index on this device is deleted. The files themselves are not touched.",
-  "knowledgeCancel": "Cancel"
+  "knowledgeCancel": "Cancel",
+  "imapDesktopOnly": "Mailbox access is available in the desktop app only.",
+  "imapIntro": "{product} contacts only the mail server you enter, straight from this device, and only when you press Test connection or Connect. The connection must use TLS. Your password is kept in this device's secure storage.",
+  "@imapIntro": {
+    "placeholders": {
+      "product": {
+        "type": "String"
+      }
+    }
+  },
+  "imapHostLabel": "Mail server (IMAP host)",
+  "imapPortLabel": "Port",
+  "imapUsernameLabel": "Username",
+  "imapPasswordLabel": "Password or app password",
+  "imapSecurityLabel": "Connection security",
+  "imapSecurityTls": "TLS (usually port 993)",
+  "imapSecurityStartTls": "STARTTLS (usually port 143)",
+  "imapTestButton": "Test connection",
+  "imapConnectButton": "Connect",
+  "imapTesting": "Contacting the mail server...",
+  "imapTestOk": "Signed in to the mail server. Nothing was read or changed.",
+  "imapNeedsTest": "Test the connection first. Connect stays off until it works.",
+  "imapDraftsToggle": "Allow drafts in the app",
+  "imapDraftsExplain": "Off by default, so access is read-only. When on, an agent can write drafts that stay inside {product}. Nothing is sent and nothing is written to your mailbox. Drafts are kept in memory only and are lost when the app closes.",
+  "@imapDraftsExplain": {
+    "placeholders": {
+      "product": {
+        "type": "String"
+      }
+    }
+  },
+  "imapConnectedAs": "Connected as {account}",
+  "@imapConnectedAs": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "imapAccessReadOnly": "Access: read-only",
+  "imapAccessDrafts": "Access: read, and create drafts in the app",
+  "imapRevokeButton": "Disconnect and delete password",
+  "imapRevoked": "Disconnected. The saved password was deleted from this device. To make an app password stop working, remove it at your mail provider.",
+  "imapConnectedOk": "Connected.",
+  "imapErrUnreachable": "Could not reach the mail server. Check the server and port.",
+  "imapErrTimeout": "The mail server did not answer in time.",
+  "imapErrTls": "Could not set up a secure connection. The certificate was not accepted, or the server does not offer TLS on this port.",
+  "imapErrAuth": "The mail server refused the username or password.",
+  "imapErrInvalid": "Check the server, port, username and password. Unencrypted connections are not allowed.",
+  "imapErrGeneric": "The mail server gave an unexpected answer.",
+  "imapAlreadyConnected": "A mailbox is already connected. Disconnect it first."
 }

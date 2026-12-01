@@ -13,6 +13,7 @@
     "test:security": "npm run test:ci:security",
     "test:security:verbose": "node --experimental-vm-modules node_modules/jest/bin/jest.js ../../test/api-backend/security/ --verbose --forceExit",
     "test:ci:security": "node --experimental-vm-modules node_modules/jest/bin/jest.js --config jest.ci-security.config.js --forceExit",
+    "test:restore-roundtrip": "node --experimental-vm-modules node_modules/jest/bin/jest.js --config jest.restore-roundtrip.config.js --forceExit",
     "test:ci:extended": "node --experimental-vm-modules node_modules/jest/bin/jest.js --config jest.extended.config.js --forceExit",
     "db:validate": "node database/migrate-pg.js validate",
     "db:stats": "node database/migrate-pg.js stats",
@@ -48,7 +49,7 @@
     "validator": "13.15.35",
     "winston": "3.19.0",
     "winston-transport": "4.9.0",
-    "ws": "8.23.0",
+    "ws": "8.23.1",
     "zod": "4.6.6"
   },
   "devDependencies": {

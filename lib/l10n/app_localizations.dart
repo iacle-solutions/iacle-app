@@ -63,7 +63,7 @@ import 'app_localizations_fr.dart';
 /// property.
 abstract class AppLocalizations {
   AppLocalizations(String locale)
-      : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
 
   final String localeName;
 
@@ -86,16 +86,16 @@ abstract class AppLocalizations {
   /// of delegates is preferred or required.
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
-    delegate,
-    GlobalMaterialLocalizations.delegate,
-    GlobalCupertinoLocalizations.delegate,
-    GlobalWidgetsLocalizations.delegate,
-  ];
+        delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+      ];
 
   /// A list of this localizations delegate's supported locales.
   static const List<Locale> supportedLocales = <Locale>[
     Locale('en'),
-    Locale('fr')
+    Locale('fr'),
   ];
 
   /// Title of the general settings screen.
@@ -5471,19 +5471,19 @@ abstract class AppLocalizations {
   /// No description provided for @guiLocalRuntime.
   ///
   /// In en, this message translates to:
-  /// **'Hermes computer-use tools do GUI control. This app does not capture the screen or send it anywhere.'**
-  String get guiLocalRuntime;
+  /// **'The Hermes computer-use tool is blocked. Desktop control goes through the {product} plugin, and you approve every action in this app. Those controls are not available yet. This app does not capture the screen or send it anywhere.'**
+  String guiLocalRuntime(String product);
 
   /// No description provided for @guiHarnessConsent.
   ///
   /// In en, this message translates to:
-  /// **'Allow the runtime plugin to use its GUI tools'**
+  /// **'Allow the runtime plugin to use its other screenshot tools'**
   String get guiHarnessConsent;
 
   /// No description provided for @guiHarnessAllowed.
   ///
   /// In en, this message translates to:
-  /// **'Allowed. The runtime plugin does the work. This app does not capture the screen.'**
+  /// **'Allowed for the other screenshot tools only. The Hermes computer-use tool stays blocked. This app does not capture the screen.'**
   String get guiHarnessAllowed;
 
   /// No description provided for @guiAuditUnavailable.
@@ -6656,6 +6656,96 @@ abstract class AppLocalizations {
   /// **'Delete something'**
   String get approvalCategoryDeletion;
 
+  /// Label for a request to click, type or press keys in another application.
+  ///
+  /// In en, this message translates to:
+  /// **'Control the desktop'**
+  String get approvalCategoryDesktopInput;
+
+  /// Heading of the approval card for one desktop action. {requester} is the name of the program that asked.
+  ///
+  /// In en, this message translates to:
+  /// **'{requester} wants to do this on your desktop'**
+  String desktopInputApprovalHeading(String requester);
+
+  /// Card row: the application the action goes to.
+  ///
+  /// In en, this message translates to:
+  /// **'Application'**
+  String get desktopInputApp;
+
+  /// Card row: the window the action goes to.
+  ///
+  /// In en, this message translates to:
+  /// **'Window'**
+  String get desktopInputWindow;
+
+  /// Card row: the kind of action.
+  ///
+  /// In en, this message translates to:
+  /// **'Action'**
+  String get desktopInputAction;
+
+  /// Card row: the element the action hits.
+  ///
+  /// In en, this message translates to:
+  /// **'Element'**
+  String get desktopInputTarget;
+
+  /// Card row: the full text that will be typed.
+  ///
+  /// In en, this message translates to:
+  /// **'Text to type (exactly as it will be typed)'**
+  String get desktopInputText;
+
+  /// Card row: the key chord that will be pressed.
+  ///
+  /// In en, this message translates to:
+  /// **'Key combination'**
+  String get desktopInputKeys;
+
+  /// Shown when the system did not report a value.
+  ///
+  /// In en, this message translates to:
+  /// **'(not reported)'**
+  String get desktopInputNotReported;
+
+  /// Kind of desktop action.
+  ///
+  /// In en, this message translates to:
+  /// **'Click'**
+  String get desktopInputKindClick;
+
+  /// Kind of desktop action.
+  ///
+  /// In en, this message translates to:
+  /// **'Type text'**
+  String get desktopInputKindTypeText;
+
+  /// Kind of desktop action.
+  ///
+  /// In en, this message translates to:
+  /// **'Press keys'**
+  String get desktopInputKindKeyChord;
+
+  /// Kind of desktop action.
+  ///
+  /// In en, this message translates to:
+  /// **'Scroll'**
+  String get desktopInputKindScroll;
+
+  /// Card value: element role and name.
+  ///
+  /// In en, this message translates to:
+  /// **'{role}: {name}'**
+  String desktopInputTargetValue(String role, String name);
+
+  /// Explains that an approval covers one desktop action.
+  ///
+  /// In en, this message translates to:
+  /// **'Approving allows this one action only. The next action asks again.'**
+  String get desktopInputOnceNotice;
+
   /// Names the agent tool waiting for approval.
   ///
   /// In en, this message translates to:
@@ -7280,6 +7370,126 @@ abstract class AppLocalizations {
   /// **'Read-only. Nothing is sent.'**
   String get connectorsReadOnlyNote;
 
+  /// No description provided for @emailTriageTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Email triage'**
+  String get emailTriageTitle;
+
+  /// No description provided for @emailTriageUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Email triage does not run yet. Connecting a mailbox only lets {product} read it when asked; no email is read or classified until triage is switched on in a later update.'**
+  String emailTriageUnavailable(String product);
+
+  /// No description provided for @emailTriageSlackToggle.
+  ///
+  /// In en, this message translates to:
+  /// **'Post triage results to Slack'**
+  String get emailTriageSlackToggle;
+
+  /// No description provided for @emailTriageSlackOffHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Off by default. While off, nothing is sent to Slack.'**
+  String get emailTriageSlackOffHint;
+
+  /// No description provided for @emailTriageSlackNeedsWebhook.
+  ///
+  /// In en, this message translates to:
+  /// **'Save a Slack webhook URL below to turn this on.'**
+  String get emailTriageSlackNeedsWebhook;
+
+  /// No description provided for @emailTriageSlackExplain.
+  ///
+  /// In en, this message translates to:
+  /// **'When on, each triage decision is posted to your Slack channel through the incoming webhook you save below, at hooks.slack.com. The post has the category, how it was decided and a short reference. It never has the subject, sender or body.'**
+  String get emailTriageSlackExplain;
+
+  /// No description provided for @emailTriageWebhookLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Slack incoming webhook URL'**
+  String get emailTriageWebhookLabel;
+
+  /// No description provided for @emailTriageWebhookSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save webhook'**
+  String get emailTriageWebhookSave;
+
+  /// No description provided for @emailTriageWebhookRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove webhook'**
+  String get emailTriageWebhookRemove;
+
+  /// No description provided for @emailTriageWebhookSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Webhook saved on this device.'**
+  String get emailTriageWebhookSaved;
+
+  /// No description provided for @emailTriageWebhookRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Webhook removed. Posting to Slack is off.'**
+  String get emailTriageWebhookRemoved;
+
+  /// No description provided for @emailTriageWebhookInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Only https://hooks.slack.com/services/... addresses are accepted.'**
+  String get emailTriageWebhookInvalid;
+
+  /// No description provided for @emailTriageSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save to secure storage on this device. The change was not saved.'**
+  String get emailTriageSaveFailed;
+
+  /// No description provided for @emailTriagePreviewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview of a Slack post'**
+  String get emailTriagePreviewTitle;
+
+  /// No description provided for @emailTriageCategoryUrgent.
+  ///
+  /// In en, this message translates to:
+  /// **'Urgent'**
+  String get emailTriageCategoryUrgent;
+
+  /// No description provided for @emailTriageCategoryRoutine.
+  ///
+  /// In en, this message translates to:
+  /// **'Routine'**
+  String get emailTriageCategoryRoutine;
+
+  /// No description provided for @emailTriageCategorySpam.
+  ///
+  /// In en, this message translates to:
+  /// **'Spam'**
+  String get emailTriageCategorySpam;
+
+  /// No description provided for @emailTriageSourceRules.
+  ///
+  /// In en, this message translates to:
+  /// **'keyword rules'**
+  String get emailTriageSourceRules;
+
+  /// No description provided for @emailTriageSourceModel.
+  ///
+  /// In en, this message translates to:
+  /// **'local model'**
+  String get emailTriageSourceModel;
+
+  /// No description provided for @emailTriageSlackText.
+  ///
+  /// In en, this message translates to:
+  /// **'Email triage: {category} (decided by {source}). Ref {ref}.'**
+  String emailTriageSlackText(String category, String source, String ref);
+
   /// No description provided for @accountDeletionTitle.
   ///
   /// In en, this message translates to:
@@ -7853,7 +8063,7 @@ abstract class AppLocalizations {
   /// No description provided for @bookkeepingOcrNote.
   ///
   /// In en, this message translates to:
-  /// **'Receipt text is read on this device from images (PNG, JPG, and similar). Text recognition is not available on every platform, and PDFs cannot be read yet. Suggested categories come from keyword rules, not from a model.'**
+  /// **'Receipt text is read on this device from images (PNG, JPG, and similar) and from PDFs that contain text. Scanned PDFs without a text layer cannot be read, and PDFs are not available in the web version. Text recognition is not available on every platform. Suggested categories come from a model running on this computer when one is found, otherwise from keyword rules. They are never sent to a cloud service.'**
   String get bookkeepingOcrNote;
 
   /// No description provided for @bookkeepingImportReceipts.
@@ -7891,6 +8101,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Suggested'**
   String get bookkeepingSuggested;
+
+  /// No description provided for @bookkeepingSuggestedByModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggested by the local model'**
+  String get bookkeepingSuggestedByModel;
+
+  /// No description provided for @bookkeepingSuggestedByRules.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggested by keyword rules'**
+  String get bookkeepingSuggestedByRules;
 
   /// No description provided for @bookkeepingConfirmed.
   ///
@@ -8003,8 +8225,26 @@ abstract class AppLocalizations {
   /// No description provided for @bookkeepingSkippedPdf.
   ///
   /// In en, this message translates to:
-  /// **'{name}: PDF text cannot be read yet, not imported.'**
+  /// **'{name}: PDF text cannot be read on this platform, not imported.'**
   String bookkeepingSkippedPdf(String name);
+
+  /// No description provided for @bookkeepingSkippedPdfNoText.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}: this PDF has no text layer (for example a scan). Scanned PDFs cannot be read; import a photo of the receipt instead. Not imported.'**
+  String bookkeepingSkippedPdfNoText(String name);
+
+  /// No description provided for @bookkeepingSkippedPdfUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}: the PDF is password protected, damaged or could not be opened, not imported.'**
+  String bookkeepingSkippedPdfUnreadable(String name);
+
+  /// No description provided for @bookkeepingSkippedPdfTooLong.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}: the PDF has too many pages for a receipt, not imported.'**
+  String bookkeepingSkippedPdfTooLong(String name);
 
   /// No description provided for @bookkeepingSkippedOcr.
   ///
@@ -8759,32 +8999,145 @@ abstract class AppLocalizations {
   /// No description provided for @knowledgeSearchKeyword.
   ///
   /// In en, this message translates to:
-  /// **'Search mode: keywords. Local embeddings are not turned on.'**
+  /// **'Search mode: keywords only. No embedding model was found on this computer (Ollama or LM Studio), so nothing is embedded.'**
   String get knowledgeSearchKeyword;
 
   /// No description provided for @knowledgeSearchSemantic.
   ///
   /// In en, this message translates to:
-  /// **'Search mode: local embeddings.'**
-  String get knowledgeSearchSemantic;
+  /// **'Search mode: local embeddings, {provider}, model {model}. Passages are embedded on this computer only.'**
+  String knowledgeSearchSemantic(String provider, String model);
+
+  /// No description provided for @knowledgeSearchPartial.
+  ///
+  /// In en, this message translates to:
+  /// **'An embedding model was found on this computer ({provider}, model {model}), but only {embedded} of {total} passages are embedded with it. Search uses keywords until you re-index.'**
+  String knowledgeSearchPartial(
+    String provider,
+    String model,
+    int embedded,
+    int total,
+  );
+
+  /// No description provided for @knowledgeEmbeddingLocalServer.
+  ///
+  /// In en, this message translates to:
+  /// **'a local server'**
+  String get knowledgeEmbeddingLocalServer;
+
+  /// No description provided for @knowledgeEmbeddingNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Embeddings come from a model server on this computer (Ollama or LM Studio, loopback addresses only). Nothing is sent to the cloud. If none is found, or it stops answering, the app uses keyword search without an error.'**
+  String get knowledgeEmbeddingNote;
+
+  /// No description provided for @knowledgeEmbeddingRecheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Look for an embedding model again'**
+  String get knowledgeEmbeddingRecheck;
 
   /// No description provided for @knowledgeLimits.
   ///
   /// In en, this message translates to:
-  /// **'Plain text and Markdown files (.txt, .md) only, up to 1 MiB each and 2000 files per folder. Links that lead outside a folder are skipped.'**
+  /// **'Plain text, Markdown and PDF files (.txt, .md, .pdf), up to 1 MiB each and 2000 files per folder. PDFs of more than 200 pages are skipped. Links that lead outside a folder are skipped.'**
   String get knowledgeLimits;
 
-  /// No description provided for @knowledgePdfNotSupported.
+  /// No description provided for @knowledgePdfNote.
   ///
   /// In en, this message translates to:
-  /// **'PDF files are not indexed yet.'**
-  String get knowledgePdfNotSupported;
+  /// **'PDFs are indexed from their text layer, read on this device. Scanned PDFs made of images have no text layer and are skipped: text inside images is not read.'**
+  String get knowledgePdfNote;
 
-  /// No description provided for @knowledgeChatNotConnected.
+  /// No description provided for @knowledgeFolderNoTextLayer.
   ///
   /// In en, this message translates to:
-  /// **'Chat does not use these documents yet, so no answer cites them yet.'**
-  String get knowledgeChatNotConnected;
+  /// **'{count, plural, =1{1 PDF has no text layer and is not searchable} other{{count} PDFs have no text layer and are not searchable}}'**
+  String knowledgeFolderNoTextLayer(int count);
+
+  /// No description provided for @knowledgeFileNoTextLayer.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}: no text layer (scanned)'**
+  String knowledgeFileNoTextLayer(String name);
+
+  /// No description provided for @knowledgeLastRunUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 PDF could not be read (password protected or damaged)} other{{count} PDFs could not be read (password protected or damaged)}}'**
+  String knowledgeLastRunUnreadable(int count);
+
+  /// No description provided for @knowledgeUseDocumentsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Use my documents in chat'**
+  String get knowledgeUseDocumentsTitle;
+
+  /// No description provided for @knowledgeUseDocumentsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Off by default. When on, each chat message is looked up in the folders above on this device, and the best matching passages are sent to your agent with the message. The reply lists them.'**
+  String get knowledgeUseDocumentsSubtitle;
+
+  /// No description provided for @knowledgeUseDocumentsCloudNote.
+  ///
+  /// In en, this message translates to:
+  /// **'While Cloud services are off, no document text is sent: the app cannot verify that your agent\'s model runs on this device.'**
+  String get knowledgeUseDocumentsCloudNote;
+
+  /// No description provided for @knowledgeUseDocumentsSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The setting could not be saved.'**
+  String get knowledgeUseDocumentsSaveFailed;
+
+  /// No description provided for @knowledgeSourcesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sources sent with this message'**
+  String get knowledgeSourcesTitle;
+
+  /// No description provided for @knowledgeSourceLine.
+  ///
+  /// In en, this message translates to:
+  /// **'[{n}] {file}, characters {start}-{end}'**
+  String knowledgeSourceLine(int n, String file, int start, int end);
+
+  /// No description provided for @knowledgeSourceCited.
+  ///
+  /// In en, this message translates to:
+  /// **'cited in the reply'**
+  String get knowledgeSourceCited;
+
+  /// No description provided for @knowledgeSourceNotCited.
+  ///
+  /// In en, this message translates to:
+  /// **'sent, not cited'**
+  String get knowledgeSourceNotCited;
+
+  /// No description provided for @knowledgeUnknownMarkers.
+  ///
+  /// In en, this message translates to:
+  /// **'The reply mentions {markers}, which were not among the passages sent.'**
+  String knowledgeUnknownMarkers(String markers);
+
+  /// No description provided for @knowledgeNoticeCloudOff.
+  ///
+  /// In en, this message translates to:
+  /// **'\"Use my documents\" is on, but Cloud services are off and the app cannot verify that your agent\'s model runs on this device, so no document text was sent.'**
+  String get knowledgeNoticeCloudOff;
+
+  /// No description provided for @knowledgeNoticeNoPassages.
+  ///
+  /// In en, this message translates to:
+  /// **'No passage in your allowed folders matched this message, so no document text was sent.'**
+  String get knowledgeNoticeNoPassages;
+
+  /// No description provided for @knowledgeNoticeUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Searching your documents failed, so no document text was sent.'**
+  String get knowledgeNoticeUnavailable;
 
   /// No description provided for @knowledgeAddedFolder.
   ///
@@ -8851,6 +9204,180 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Cancel'**
   String get knowledgeCancel;
+
+  /// No description provided for @imapDesktopOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Mailbox access is available in the desktop app only.'**
+  String get imapDesktopOnly;
+
+  /// No description provided for @imapIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'{product} contacts only the mail server you enter, straight from this device, and only when you press Test connection or Connect. The connection must use TLS. Your password is kept in this device\'s secure storage.'**
+  String imapIntro(String product);
+
+  /// No description provided for @imapHostLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Mail server (IMAP host)'**
+  String get imapHostLabel;
+
+  /// No description provided for @imapPortLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Port'**
+  String get imapPortLabel;
+
+  /// No description provided for @imapUsernameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Username'**
+  String get imapUsernameLabel;
+
+  /// No description provided for @imapPasswordLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Password or app password'**
+  String get imapPasswordLabel;
+
+  /// No description provided for @imapSecurityLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection security'**
+  String get imapSecurityLabel;
+
+  /// No description provided for @imapSecurityTls.
+  ///
+  /// In en, this message translates to:
+  /// **'TLS (usually port 993)'**
+  String get imapSecurityTls;
+
+  /// No description provided for @imapSecurityStartTls.
+  ///
+  /// In en, this message translates to:
+  /// **'STARTTLS (usually port 143)'**
+  String get imapSecurityStartTls;
+
+  /// No description provided for @imapTestButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Test connection'**
+  String get imapTestButton;
+
+  /// No description provided for @imapConnectButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect'**
+  String get imapConnectButton;
+
+  /// No description provided for @imapTesting.
+  ///
+  /// In en, this message translates to:
+  /// **'Contacting the mail server...'**
+  String get imapTesting;
+
+  /// No description provided for @imapTestOk.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed in to the mail server. Nothing was read or changed.'**
+  String get imapTestOk;
+
+  /// No description provided for @imapNeedsTest.
+  ///
+  /// In en, this message translates to:
+  /// **'Test the connection first. Connect stays off until it works.'**
+  String get imapNeedsTest;
+
+  /// No description provided for @imapDraftsToggle.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow drafts in the app'**
+  String get imapDraftsToggle;
+
+  /// No description provided for @imapDraftsExplain.
+  ///
+  /// In en, this message translates to:
+  /// **'Off by default, so access is read-only. When on, an agent can write drafts that stay inside {product}. Nothing is sent and nothing is written to your mailbox. Drafts are kept in memory only and are lost when the app closes.'**
+  String imapDraftsExplain(String product);
+
+  /// No description provided for @imapConnectedAs.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected as {account}'**
+  String imapConnectedAs(String account);
+
+  /// No description provided for @imapAccessReadOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Access: read-only'**
+  String get imapAccessReadOnly;
+
+  /// No description provided for @imapAccessDrafts.
+  ///
+  /// In en, this message translates to:
+  /// **'Access: read, and create drafts in the app'**
+  String get imapAccessDrafts;
+
+  /// No description provided for @imapRevokeButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnect and delete password'**
+  String get imapRevokeButton;
+
+  /// No description provided for @imapRevoked.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnected. The saved password was deleted from this device. To make an app password stop working, remove it at your mail provider.'**
+  String get imapRevoked;
+
+  /// No description provided for @imapConnectedOk.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected.'**
+  String get imapConnectedOk;
+
+  /// No description provided for @imapErrUnreachable.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not reach the mail server. Check the server and port.'**
+  String get imapErrUnreachable;
+
+  /// No description provided for @imapErrTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'The mail server did not answer in time.'**
+  String get imapErrTimeout;
+
+  /// No description provided for @imapErrTls.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not set up a secure connection. The certificate was not accepted, or the server does not offer TLS on this port.'**
+  String get imapErrTls;
+
+  /// No description provided for @imapErrAuth.
+  ///
+  /// In en, this message translates to:
+  /// **'The mail server refused the username or password.'**
+  String get imapErrAuth;
+
+  /// No description provided for @imapErrInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the server, port, username and password. Unencrypted connections are not allowed.'**
+  String get imapErrInvalid;
+
+  /// No description provided for @imapErrGeneric.
+  ///
+  /// In en, this message translates to:
+  /// **'The mail server gave an unexpected answer.'**
+  String get imapErrGeneric;
+
+  /// No description provided for @imapAlreadyConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'A mailbox is already connected. Disconnect it first.'**
+  String get imapAlreadyConnected;
 }
 
 class _AppLocalizationsDelegate
@@ -8880,8 +9407,9 @@ AppLocalizations lookupAppLocalizations(Locale locale) {
   }
 
   throw FlutterError(
-      'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
-      'an issue with the localizations generation tool. Please file an issue '
-      'on GitHub with a reproducible sample app and the gen-l10n configuration '
-      'that was used.');
+    'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
+    'an issue with the localizations generation tool. Please file an issue '
+    'on GitHub with a reproducible sample app and the gen-l10n configuration '
+    'that was used.',
+  );
 }

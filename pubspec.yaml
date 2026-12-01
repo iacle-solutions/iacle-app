@@ -3,10 +3,10 @@ description: Local-first agent companion for Hermes and compatible agent runtime
 publish_to: none
 homepage: https://iacle.app
 repository: https://github.com/iacle-solutions/iacle-app
-version: 1.6.26+234
+version: 1.6.36+244
 
 environment:
-  sdk: ">=3.5.0 <4.0.0"
+  sdk: ">=3.13.0 <4.0.0"
   flutter: 3.47.9
 
 dependencies:
@@ -30,8 +30,10 @@ dependencies:
   shared_preferences: ^2.5.4
 
   # Database - Local Brain (sqlite3mc hook → SQLCipher-compatible AES-256)
+  # 3.9.2 floor: the 3.8.0 hook writes a failed download (non-200 body) to disk
+  # and reports it as a hash mismatch; 3.9.1+ checks the HTTP status instead.
   drift: ^2.34.2
-  sqlite3: ^3.8.0
+  sqlite3: ^3.9.2
 
   # Error tracking
   url_launcher_platform_interface: ^2.3.2
@@ -57,6 +59,7 @@ dependencies:
   window_manager: ^0.5.2
 
   flutter_secure_storage: ^11.0.0
+  enough_mail: ^3.0.0
   logging: ^1.3.0
   path_provider: ^2.1.6
   path: ^1.9.0
@@ -111,6 +114,7 @@ dependencies:
   # Voice System - Recording
   record: ^7.1.1
   connectivity_plus: 7.0.0
+  pdfrx_engine: 0.9.3
 
 
 dev_dependencies:
