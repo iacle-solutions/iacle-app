@@ -66,6 +66,8 @@ class BrandConfig {
     required this.appstreamSummary,
     required this.appstreamDescription,
     required this.developerName,
+    this.privacyBody = '',
+    this.termsBody = '',
   });
 
   final String id;
@@ -167,6 +169,16 @@ class BrandConfig {
   final String appstreamSummary;
   final String appstreamDescription;
   final String developerName;
+
+  /// Optional Markdown source for the privacy page. When empty, the bake
+  /// falls back to the upstream English template (`privacy_en.html`).
+  /// Mirrors the upstream Pistisai pattern so a whitelabel that locks a
+  /// non-English locale can ship legal text in its own language.
+  final String privacyBody;
+
+  /// Optional Markdown source for the terms page. Same fallback rule as
+  /// [privacyBody] — empty falls back to the upstream English template.
+  final String termsBody;
 
   /// `#rrggbb` lowercase, matching the committed web files for the default brand.
   String get backgroundHex =>

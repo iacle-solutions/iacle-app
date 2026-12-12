@@ -58,3 +58,125 @@ manifest_description: "Assistant local pour les entreprises du Québec. Clavarda
 appstream_summary: "Assistant local pour les entreprises du Québec"
 appstream_description: "IAClé est un assistant local d'abord. L'agent tourne sur un ordinateur chez le client. L'audit vérifie si cet ordinateur peut l'héberger."
 developer_name: IAClé
+privacy_body: |
+  # Politique de confidentialité
+
+  IAClé (« IAClé », « nous ») est un compagnon d'IA local d'abord, pour ordinateur de bureau et pour le web. La présente politique explique quels renseignements nous recueillons, comment nous les utilisons et les choix dont vous disposez. IAClé est conçu pour garder vos données sur votre propre appareil par défaut ; les fonctions infonuagiques sont facultatives et ne s'activent que si vous les activez explicitement.
+
+  **Résumé « local d'abord ».** Vos conversations, la mémoire de l'agent (« cerveau local ») et vos réglages sont entreposés dans une base de données sur votre machine. Nous ne vendons pas vos données, nous ne les utilisons pas pour la publicité et nous ne les exploitons pas pour entraîner des modèles. Si vous choisissez de vous connecter ou d'activer les services infonuagiques, un ensemble limité de renseignements est traité comme décrit ci-dessous. L'historique de clavardage n'est téléversé que si les services infonuagiques sont activés, y compris dans l'application web.
+
+  ## 1. Qui nous sommes
+
+  IAClé est un logiciel que vous exécutez sur vos propres appareils, connecté au besoin à des exécuteurs d'agent et à des services que vous choisissez. La présente politique couvre les applications IAClé pour ordinateur de bureau et pour le web, ainsi que les services de première partie qui prennent en charge la connexion et la synchronisation infonuagique facultative. Si vous reliez IAClé à des exécuteurs ou à des fournisseurs de modèles tiers, le traitement de vos données par ces tiers relève de leurs propres politiques.
+
+  ## 2. Renseignements que nous recueillons
+
+  ### 2.1 Renseignements de compte (connexion)
+
+  La connexion est facultative et est assurée par Cloudflare Access (Cloudflare, Inc.). À la page de connexion, vous prouvez votre identité au moyen d'un code à usage unique envoyé à votre adresse courriel, ou d'un compte Google ou GitHub lorsque ces options sont offertes. Cloudflare indique ensuite à notre service qui s'est connecté. Nous recevons et conservons : votre adresse courriel ; un identifiant de compte émis par Cloudflare Access ; et, lorsque Cloudflare Access les fournit selon votre méthode de connexion, votre nom, votre surnom, le lien vers votre photo de profil, votre langue et le fait que votre adresse courriel est vérifiée. La connexion crée aussi des dossiers de session, de sécurité et d'activité sur notre serveur (section 2.7). Lorsque vous êtes connecté et que les services infonuagiques sont activés, sur le web comme sur ordinateur ou mobile, nous conservons également vos conversations (section 2.2). Nous ne recevons jamais votre mot de passe et nous ne demandons pas l'accès à Gmail, à Google Drive, à vos contacts, à vos dépôts ni à d'autres services Google ou GitHub.
+
+  ### 2.2 Contenu que vous créez
+
+  Les conversations, la mémoire de l'avatar, les notes et la configuration que vous créez dans IAClé sont entreposées localement sur votre appareil. Sur ordinateur et sur mobile, la base de données locale (`local_brain.sqlite`) est chiffrée au repos en AES-256 compatible SQLCipher ; sa clé provient d'une variable d'environnement ou du magasin de clés du système d'exploitation, jamais de la configuration de l'application. L'historique de clavardage est conservé dans un fichier distinct (`conversations.json.enc`), chiffré en AES-256 avec sa propre clé, elle aussi dans le magasin de clés du système. L'application n'écrit jamais ces clés dans un fichier en clair. Si le magasin de clés est indisponible, l'historique n'est pas enregistré avant qu'il le redevienne. Un fichier d'historique que l'application ne peut plus déchiffrer (par exemple après une réinitialisation du magasin de clés) est mis de côté sous un nouveau nom plutôt que remplacé, et il est supprimé lorsque vous effacez vos données locales. Sur le web, les réglages sont conservés dans le stockage du navigateur, propre à l'origine ; l'historique de clavardage n'y est pas écrit. Lorsque les services infonuagiques sont désactivés, une séance web garde la conversation en mémoire seulement et ne la téléverse pas. Activez aussi le chiffrement du disque de votre système d'exploitation (BitLocker, FileVault ou LUKS).
+
+  Ce contenu reste sur votre appareil à moins que vous n'activiez explicitement les services infonuagiques ou ne reliiez un exécuteur distant ; il n'est alors transmis qu'à la destination que vous avez choisie. La personnalité de l'avatar que vous définissez (nom de l'agent, réglages de ton et étape) est transmise à l'exécuteur d'agent que vous avez relié, sur votre machine par défaut, qui l'insère dans les instructions de chaque réponse ; elle atteint donc le même fournisseur de modèle que celui utilisé par votre exécuteur pour la conversation.
+
+  **Interrupteur des services infonuagiques.** L'enregistrement de l'appareil, la synchronisation du cerveau et celle de l'historique n'ont lieu qu'après que vous avez activé, dans Réglages → Général, « Services infonuagiques » et confirmé. L'interrupteur est désactivé par défaut. Lorsqu'il est activé, l'application envoie : l'enregistrement de l'appareil et un signe de vie toutes les deux minutes (identifiant, nom, plateforme et version de l'application, et, si Tailscale fonctionne sur l'appareil, son adresse Tailscale) ; la synchronisation du cerveau toutes les cinq minutes (événements d'activité de l'agent et modifications en attente, et téléchargement des événements récents) ; et, lorsque vous êtes connecté, l'historique de clavardage (vos conversations et leurs messages sont téléversés, et les conversations conservées sur notre serveur sont téléchargées). Désactiver l'interrupteur arrête les nouveaux téléversements mais ne supprime pas les données déjà présentes sur notre serveur.
+
+  **Liste d'hôtes permise (partielle).** La plupart des clients HTTP de l'application refusent toute requête vers un hôte qui n'est ni sur cet appareil ou le réseau local, ni dans notre liste publiée d'hôtes, ni l'adresse d'un point de terminaison que vous avez configuré (votre passerelle d'agent ou adresse Hermes, ou l'adresse de base d'un fournisseur que vous avez ajouté).
+
+  ### 2.7 Dossiers de session, de sécurité et d'activité
+
+  Lorsque vous vous connectez, notre serveur conserve des dossiers de session et de sécurité (par exemple l'horodatage de connexion, l'adresse IP et l'agent utilisateur) afin d'authentifier les séances, de prévenir les abus et de diagnostiquer les pannes. Les jetons de connexion recopiés dans un dossier de session sont chiffrés par notre serveur avant d'être écrits dans la base de données.
+
+  ## 3. Comment nous utilisons les renseignements
+
+  Pour vous authentifier et sécuriser votre compte ; pour fournir, maintenir et améliorer le fonctionnement de l'application ; pour synchroniser vos données entre vos appareils lorsque vous activez la synchronisation infonuagique ; pour conserver l'historique de clavardage web lorsque vous êtes connecté et que les services infonuagiques sont activés ; et pour diagnostiquer les problèmes et améliorer la fiabilité et la sécurité. Nous ne vendons pas vos renseignements personnels et nous ne les utilisons pas pour la publicité.
+
+  ## 4. Données utilisateur Google
+
+  La présente section s'applique si vous choisissez de vous connecter avec un compte Google. L'utilisation et le transfert par IAClé, vers toute autre application, de renseignements reçus des API Google respectent la Politique relative aux données utilisateur des services API de Google, y compris les exigences d'utilisation limitée. Plus précisément : nous utilisons les données du compte Google uniquement pour fournir et améliorer la connexion et les fonctions que vous demandez ; nous ne transférons pas les données utilisateur Google à des tiers, sauf si cela est nécessaire pour fournir ou améliorer l'application, pour respecter la loi applicable, ou dans le cadre d'une fusion ou d'une acquisition ; nous ne les utilisons pas pour la publicité ; et nous ne permettons pas à des personnes de les lire sans votre consentement, sauf lorsque la sécurité l'exige ou que la loi l'impose.
+
+  ## 5. Comment nous entreposons et protégeons vos renseignements
+
+  **Sur l'appareil :** le contenu de l'application est entreposé localement sur votre machine. Sur ordinateur et sur mobile, `local_brain.sqlite` est chiffrée en AES-256 (compatible SQLCipher) et l'historique de clavardage (`conversations.json.enc`) en AES-256, avec les clés dans le magasin de clés du système ; protégez aussi le volume avec le chiffrement du disque de votre système. L'application Android se retire de la sauvegarde système d'Android, de sorte que ses données ne sont pas copiées vers des sauvegardes infonuagiques ni vers un autre appareil lors d'un transfert.
+
+  **Authentification :** la connexion est assurée par Cloudflare Access ; notre service conserve votre adresse courriel, votre identifiant de compte et les champs de profil énumérés à la section 2.1, ainsi que les dossiers de session de la section 2.7.
+
+  **Historique de clavardage sur notre serveur :** les conversations, y compris le texte des messages, sont conservées dans notre base de données seulement lorsque vous êtes connecté et que les services infonuagiques sont activés (ordinateur, mobile et web). Elles ne sont pas chiffrées de bout en bout.
+
+  **En transit :** les connexions aux services de première partie utilisent un transport chiffré (HTTPS/TLS). Une connectivité privée d'appareil à appareil est offerte par Tailscale.
+
+  **Accès au concentrateur local :** le concentrateur pour ordinateur n'écoute que sur cet ordinateur par défaut. Si vous activez « Accès distant au concentrateur » dans Réglages → Connexions, il accepte aussi les appareils de votre réseau local ou de votre réseau Tailscale ; cet accès reste désactivé tant que vous ne l'activez pas, et il exige un jeton pour chaque point de terminaison privé.
+
+  Aucune méthode d'entreposage ou de transmission n'est entièrement sûre, mais nous appliquons des mesures techniques et organisationnelles raisonnables, adaptées aux données en cause.
+
+  ## 6. Partage et tiers
+
+  Nous ne vendons pas vos renseignements personnels. Nous les communiquons uniquement aux fournisseurs de services qui nous aident à exploiter le service (par exemple Cloudflare pour la connexion et le transport), aux autorités lorsque la loi l'exige, ou dans le cadre d'une fusion ou d'une acquisition. Les exécuteurs et fournisseurs de modèles que vous reliez vous-même traitent les données selon leurs propres conditions.
+
+  ## 7. Conservation et suppression
+
+  Les données locales restent sur votre appareil jusqu'à ce que vous les effaciez. Les données téléversées lorsque les services infonuagiques sont activés sont conservées tant que votre compte existe et que vous ne les supprimez pas ; vous pouvez demander la suppression de votre compte et des données qui y sont rattachées. Désactiver les services infonuagiques arrête les nouveaux téléversements sans supprimer ce qui est déjà sur le serveur.
+
+  ## 8. Vos droits et vos choix
+
+  Conformément à la Loi sur la protection des renseignements personnels dans le secteur privé (Loi 25, Québec), vous pouvez demander l'accès aux renseignements personnels que nous détenons à votre sujet, en demander la rectification, retirer votre consentement, demander la portabilité des renseignements que vous nous avez fournis dans un format technologique structuré et couramment utilisé, et demander la suppression de vos renseignements. Vous pouvez aussi demander que cessent la diffusion et la communication de vos renseignements. Écrivez-nous à l'adresse indiquée à la section 12 ; nous répondons dans les délais prévus par la loi. Si vous estimez que vos droits ne sont pas respectés, vous pouvez porter plainte auprès de la Commission d'accès à l'information du Québec.
+
+  ## 9. Vie privée des enfants
+
+  IAClé ne s'adresse pas aux enfants. Nous ne recueillons pas sciemment de renseignements personnels auprès d'un enfant sans le consentement du titulaire de l'autorité parentale. Si vous croyez qu'un enfant nous a fourni des renseignements personnels, écrivez-nous et nous les supprimerons.
+
+  ## 10. Utilisateurs d'autres territoires
+
+  IAClé privilégie l'entreposage local : vos données restent sur votre appareil par défaut. Lorsque vous activez les services infonuagiques ou reliez un exécuteur ou un fournisseur de modèles situé ailleurs, vos données peuvent être traitées dans le territoire de ce fournisseur, selon ses propres politiques.
+
+  ## 11. Modifications de la présente politique
+
+  Nous pouvons modifier la présente politique. Une modification importante sera signalée dans l'application et la date d'entrée en vigueur sera mise à jour. En continuant d'utiliser IAClé après une modification, vous acceptez la politique révisée.
+
+  ## 12. Nous joindre
+
+  Pour toute question sur la présente politique ou pour exercer vos droits : l'adresse de soutien indiquée sur le site d'IAClé. Dernière mise à jour : décembre 2026.
+terms_body: |
+  # Conditions d'utilisation
+
+  ## 1. Acceptation des conditions
+
+  En accédant à IAClé (le « Service ») ou en l'utilisant, vous acceptez d'être lié par les présentes conditions d'utilisation. Si vous ne les acceptez pas, n'utilisez pas le Service.
+
+  ## 2. Description du Service
+
+  IAClé est une application d'assistant alimentée par l'intelligence artificielle. Le Service comprend l'application pour ordinateur de bureau, l'interface web, les fonctions de connectivité infonuagique, les interfaces de programmation et la documentation connexe.
+
+  ## 3. Comptes d'utilisateur
+
+  Il vous appartient de protéger les identifiants de votre compte. Vous devez fournir des renseignements exacts lorsque vous créez un compte. Vous ne pouvez pas partager votre compte ni laisser d'autres personnes y accéder.
+
+  ## 4. Utilisation acceptable
+
+  Vous acceptez de ne pas faire un usage abusif du Service, notamment : tenter d'accéder au compte d'autres utilisateurs, faire de l'ingénierie inverse du logiciel, utiliser le Service pour des activités illégales, ou nuire au fonctionnement du Service.
+
+  ## 5. Données et vie privée
+
+  Votre utilisation du Service est régie par notre Politique de confidentialité. Nous traitons les données comme elle le décrit, y compris les données d'authentification, les données d'utilisation et le contenu des conversations.
+
+  ## 6. Propriété intellectuelle
+
+  Le Service et son contenu original appartiennent à IAClé et sont protégés par les lois sur la propriété intellectuelle. Vous conservez la propriété de vos données.
+
+  ## 7. Résiliation
+
+  Nous pouvons suspendre ou résilier votre accès au Service en tout temps, en cas de violation des présentes conditions ou pour tout autre motif, à notre seule discrétion.
+
+  ## 8. Limitation de responsabilité
+
+  Le Service est fourni « tel quel », sans garantie d'aucune sorte. Nous ne sommes pas responsables des dommages indirects, accessoires ou consécutifs découlant de votre utilisation du Service.
+
+  ## 9. Modification des conditions
+
+  Nous pouvons mettre à jour les présentes conditions en tout temps. Le fait de continuer à utiliser le Service après une modification vaut acceptation des nouvelles conditions.
+
+  ## 10. Nous joindre
+
+  Pour toute question sur les présentes conditions, écrivez à l'adresse de soutien indiquée sur le site d'IAClé.
