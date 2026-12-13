@@ -1,0 +1,6 @@
+Date,Reference,Description,Account Code,Account Name,Debit,Credit,GST,QST
+2026-01-15,JE-1,"Office supplies, paper and ink",6100,Office expenses,100.00,,5.00,9.98
+2026-01-15,JE-1,Payment to supplier,1000,Bank,,114.98,,
+2026-02-03,JE-2,"Consulting ""Phase 1""",4000,Revenue,,"1,000.00",50.00,99.75
+2026-03-10,JE-3,"Multi-line
+description",6200,Software,20.00,,1.00,2.00
