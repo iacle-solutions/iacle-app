@@ -7,6 +7,7 @@ import 'pricing_screen.dart';
 import '../avatar/avatar_customization_screen.dart';
 import '../desktop/file_operations_screen.dart';
 import '../avatar/achievements_screen.dart';
+import 'debug_settings_screen.dart';
 
 // Individual category screens
 import 'general_settings_screen.dart';
@@ -19,6 +20,7 @@ import 'about_settings_screen.dart';
 import 'vision_settings_screen.dart';
 import 'bookkeeping_screen.dart';
 import 'knowledge_settings_screen.dart';
+import 'egress_ledger_screen.dart';
 import 'llm_provider_settings_screen.dart';
 import '../../config/app_config.dart';
 
@@ -211,6 +213,17 @@ final settingsRoutes = [
   ),
 
   GoRoute(
+    path: '/settings/egress-ledger',
+    name: 'settings-egress-ledger',
+    pageBuilder: (context, state) {
+      return MaterialPage(
+        key: state.pageKey,
+        child: const EgressLedgerScreen(),
+      );
+    },
+  ),
+
+  GoRoute(
     path: '/settings/bookkeeping',
     name: 'settings-bookkeeping',
     pageBuilder: (context, state) {
@@ -230,6 +243,18 @@ final settingsRoutes = [
       return MaterialPage(
         key: state.pageKey,
         child: const LLMProviderSettingsScreen(),
+      );
+    },
+  ),
+
+  GoRoute(
+    path: '/settings/debug',
+    name: 'settings-debug',
+    pageBuilder: (context, state) {
+      AppConfig.verboseLog('[Router] Building DebugSettingsScreen');
+      return MaterialPage(
+        key: state.pageKey,
+        child: const DebugSettingsScreen(),
       );
     },
   ),

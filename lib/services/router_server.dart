@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
+import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:shelf/shelf.dart';
 import 'package:shelf/shelf_io.dart' as io;
@@ -14,6 +16,7 @@ import 'avatar/evolution_tracker.dart';
 import 'conscience_storage_service.dart';
 import 'cloud_outbound_policy.dart';
 import 'deployment_profile.dart';
+import 'tailscale_address.dart';
 import 'voice/cloud_tts_service.dart';
 import 'package:pistisai/brand/brand.dart';
 import 'package:pistisai/config/app_config.dart';
@@ -28,11 +31,17 @@ typedef CloudConsentChecker = Future<bool> Function();
 
 /// Local HTTP Server that mimics OpenAI API and routes to providers.
 ///
-/// By default the server binds to loopback only. When [allowRemoteAccess] is
-/// true it binds to every interface so other devices can discover the desktop
-/// hub, and an [authSecret] is always present (generated if not supplied).
-/// Only the public paths (`/health`, `/v1/models`, the hub discovery document)
-/// are reachable from another machine without that token.
+/// By default the server binds to loopback only. When [lanAccessEnabled] or
+/// [tailscaleAccessEnabled] is true it binds to every interface so other
+/// devices can discover the desktop hub, and an [authSecret] is always
+/// present (generated if not supplied). Only the public paths (`/health`,
+/// `/v1/models`, the hub discovery document) are reachable from another
+/// machine without that token.
+///
+/// The two opt-ins are independent: enabling LAN does **not** expose the
+/// router on the tailnet, and enabling Tailscale does **not** expose it on
+/// the LAN (#1579). [accessDecision] enforces this by checking the request's
+/// source address against the enabled opt-ins.
 ///
 /// When [authSecret] is non-null, every non-public endpoint requires a valid
 /// `Bearer <authSecret>` header, from any address. Requests without a token
@@ -45,6 +54,17 @@ typedef CloudConsentChecker = Future<bool> Function();
 /// The desktop-control bridge routes (`/api/pistisai/desktop/*`, #1289) are
 /// different: they answer loopback callers only, in every mode, and need
 /// their own bridge token, never the hub [authSecret].
+
+/// Thrown by [RouterServer.start] when the server would bind to a
+/// non-loopback address without an [authSecret] configured. Naming the
+/// setting keeps the failure actionable (#1579).
+class RouterBindRequiresTokenException implements Exception {
+  RouterBindRequiresTokenException(this.message);
+  final String message;
+
+  @override
+  String toString() => 'RouterBindRequiresTokenException: $message';
+}
 class RouterServer {
   final int port;
   final RateLimitManager rateLimitManager;
@@ -69,10 +89,29 @@ class RouterServer {
   /// When null, non-public endpoints accept loopback callers only.
   final String? authSecret;
 
-  /// When false (default) the router listens on loopback only. When true,
-  /// binds all interfaces and always has an [authSecret] (generated if not
-  /// supplied) that gates every private endpoint.
-  final bool allowRemoteAccess;
+  /// When true, the router binds to non-loopback interfaces and accepts
+  /// requests from LAN source addresses (anything that is not loopback and
+  /// not in the Tailscale CGNAT range 100.64.0.0/10). Defaults to false
+  /// (#1579).
+  final bool lanAccessEnabled;
+
+  /// When true, the router binds to non-loopback interfaces and accepts
+  /// requests from Tailscale source addresses (100.64.0.0/10). Defaults to
+  /// false. Independent of [lanAccessEnabled]: enabling one does not
+  /// implicitly enable the other (#1579).
+  final bool tailscaleAccessEnabled;
+
+  /// True when the server is configured to accept any non-loopback caller.
+  /// Drives both the bind choice and the source-IP checks in
+  /// [accessDecision].
+  bool get _remoteAccessAllowed =>
+      lanAccessEnabled || tailscaleAccessEnabled;
+
+  /// Backwards-compatible view: equivalent to
+  /// `lanAccessEnabled || tailscaleAccessEnabled`. Kept so existing tests
+  /// and callers can reason about the bind without flipping two booleans.
+  @visibleForTesting
+  bool get allowRemoteAccessForTest => _remoteAccessAllowed;
 
   /// Co-resident Hermes gateway. Only the primary hub dials this;
   /// remote clients must use this router instead.
@@ -88,6 +127,9 @@ class RouterServer {
   final DesktopBridge? desktopBridge;
 
   HttpServer? _server;
+
+  /// True while the embedded router is listening.
+  bool get isRunning => _server != null;
 
   /// Endpoints that remain accessible without authentication.
   static const _publicPaths = {
@@ -108,34 +150,58 @@ class RouterServer {
     this.deploymentProfile,
     this.microsoftSpeechAllowed,
     String? authSecret,
-    this.allowRemoteAccess = false,
+    this.lanAccessEnabled = false,
+    this.tailscaleAccessEnabled = false,
     String? hermesBaseUrl,
     this.hermesApiKey,
     this.channelStore,
     this.desktopBridge,
   })  : authSecret = _resolveAuthSecret(
-          allowRemoteAccess: allowRemoteAccess,
+          lanAccessEnabled: lanAccessEnabled,
+          tailscaleAccessEnabled: tailscaleAccessEnabled,
           provided: authSecret,
         ),
         hermesBaseUrl = hermesBaseUrl ?? AppConfig.defaultHermesUrl;
 
   static String? _resolveAuthSecret({
-    required bool allowRemoteAccess,
+    required bool lanAccessEnabled,
+    required bool tailscaleAccessEnabled,
     required String? provided,
   }) {
-    if (!allowRemoteAccess) return provided;
-    if (provided != null && provided.isNotEmpty) return provided;
-    return _generateAuthSecret();
+    // Store the caller-provided secret as-is. The constructor does not
+    // mint a token on its own: the token guard in [start] refuses to bind
+    // to a non-loopback address when no token is configured (#1579), so
+    // callers that want remote access must hand a token in (or have the
+    // service locator mint one from the keystore before constructing).
+    return (provided != null && provided.isNotEmpty) ? provided : null;
   }
 
   /// Remote access is only safe when the stable token is known. A transient
   /// keystore failure must not let the router mint a different in-memory
   /// secret while Settings still displays the stored one (#981).
+  ///
+  /// Backwards-compatible helper: returns true when the caller has either
+  /// [lanEnabled] or [tailscaleEnabled] AND a non-empty [token]. The
+  /// [lanEnabled] / [tailscaleEnabled] booleans are passed separately so a
+  /// caller that previously toggled the single "remote hub access" flag can
+  /// map it onto the right opt-in.
   static bool shouldAllowRemoteAccess({
     required bool enabled,
     required String? token,
   }) =>
       enabled && token != null && token.isNotEmpty;
+
+  /// The same rule as [shouldAllowRemoteAccess], with the LAN/Tailscale
+  /// opt-ins split so the router can refuse a non-loopback bind that has no
+  /// token (#1579). Either opt-in requires a token.
+  static bool hasRemoteAccessWithToken({
+    required bool lanAccessEnabled,
+    required bool tailscaleAccessEnabled,
+    required String? token,
+  }) =>
+      (lanAccessEnabled || tailscaleAccessEnabled) &&
+      token != null &&
+      token.isNotEmpty;
 
   /// Generate a URL-safe bearer token. Used by the opt-in remote hub setting
   /// so the token is stable across restarts instead of being regenerated on
@@ -217,6 +283,8 @@ class RouterServer {
       router.get(DesktopBridge.capabilitiesPath, bridge.handleCapabilities);
       router.post(DesktopBridge.readPath, bridge.handleRead);
       router.post(DesktopBridge.actPath, bridge.handleAct);
+      router.get('${DesktopBridge.consentPathPrefix}<key>',
+          bridge.handleConsent);
     }
 
     // Hermes chat/session APIs for non-primary clients (proxied to local Hermes).
@@ -252,12 +320,31 @@ class RouterServer {
     final handler = const Pipeline()
         .addMiddleware(logRequests())
         .addMiddleware(_authMiddleware())
+        .addMiddleware(_bodyLimitMiddleware())
         .addHandler(router.call);
 
-    // Loopback unless remote access is explicitly enabled (see #645).
-    final bindAddress = allowRemoteAccess
+    // Loopback unless one of the opt-ins is set (#645, #1579). The bind
+    // does NOT distinguish LAN from Tailscale: enabling either opens the
+    // socket to all non-loopback addresses. The source-IP check below in
+    // [accessDecision] is what keeps LAN and Tailscale separate — enabling
+    // LAN does not expose the router on the tailnet, and vice versa.
+    final bindAddress = _remoteAccessAllowed
         ? InternetAddress.anyIPv4
         : InternetAddress.loopbackIPv4;
+
+    // Token guard (#1579): refusing to start silently with a non-loopback
+    // bind and no token is what keeps the desktop hub from accidentally
+    // answering every private endpoint to anyone on the network. The
+    // exception names the setting so the user can fix it.
+    final secret = authSecret;
+    if (_remoteAccessAllowed && (secret == null || secret.isEmpty)) {
+      throw RouterBindRequiresTokenException(
+        'Cannot bind the router to a non-loopback address without a hub '
+        'token. Generate one from Settings → Connections → '
+        'Remote hub access (LAN or Tailscale opt-in).',
+      );
+    }
+
     _server = await io.serve(handler, bindAddress, port);
     _boundAddress = bindAddress;
     debugPrint('LLM Router Server running on port ${_server!.port}');
@@ -282,9 +369,15 @@ class RouterServer {
   /// another machine. Returns null when the request may proceed, or the
   /// HTTP status to answer with.
   ///
-  /// Private paths also require a loopback [host] (unless [allowRemoteAccess]),
-  /// a local-or-absent [origin], and `application/json` [contentType] on
-  /// state-changing methods — defenses against DNS rebinding and CSRF (#805).
+  /// Private paths also require a loopback [host] (unless [lanAccessEnabled]
+  /// or [tailscaleAccessEnabled] lets the caller in), a local-or-absent
+  /// [origin], and `application/json` [contentType] on state-changing
+  /// methods — defenses against DNS rebinding and CSRF (#805, #1579).
+  ///
+  /// When remote access is on, the caller's source address determines which
+  /// opt-in applies. [remoteAddress] (the caller's IP as a string) is
+  /// checked against the Tailscale CGNAT range (100.64.0.0/10) so enabling
+  /// LAN does not admit tailnet callers, and vice versa.
   @visibleForTesting
   static int? accessDecision({
     required String path,
@@ -295,8 +388,22 @@ class RouterServer {
     String? origin,
     String? method,
     String? contentType,
+    bool lanAccessEnabled = false,
+    bool tailscaleAccessEnabled = false,
+    String? remoteAddress,
+    // Backwards-compat shim: older callers pass a single
+    // [allowRemoteAccess] boolean. Translate it to "either opt-in" so the
+    // existing test suite keeps working until it is updated.
     bool allowRemoteAccess = false,
   }) {
+    // If a caller passes the legacy [allowRemoteAccess] flag, treat it as
+    // turning both opt-ins on. This preserves the security property the
+    // legacy flag enforced (any non-loopback caller may connect) without
+    // forcing every call site to learn the new shape at once.
+    final lan = lanAccessEnabled || allowRemoteAccess;
+    final tailscale = tailscaleAccessEnabled || allowRemoteAccess;
+    final remoteOn = lan || tailscale;
+
     if (_publicPaths.contains(path)) return null;
 
     // Desktop-control bridge: loopback callers only, even with remote access
@@ -312,7 +419,24 @@ class RouterServer {
       return null;
     }
 
-    if (!allowRemoteAccess && !_isAllowedLoopbackHost(host)) {
+    // Source-IP filter (#1579). Loopback is always allowed. Otherwise the
+    // caller's IP must match an enabled opt-in — LAN accepts anything that
+    // is not loopback and not a Tailscale address, Tailscale accepts only
+    // addresses inside 100.64.0.0/10.
+    if (!fromLoopback && !remoteOn) {
+      return HttpStatus.forbidden;
+    }
+    if (!fromLoopback && remoteOn) {
+      final addr = remoteAddress;
+      final isTailscale = addr != null && isTailscaleAddress(addr);
+      if (isTailscale && !tailscale) return HttpStatus.forbidden;
+      if (!isTailscale && !lan) return HttpStatus.forbidden;
+    }
+
+    // Host header check (DNS rebinding defense, #805). Skipped when any
+    // remote opt-in is on so clients reaching the router by its
+    // tailnet / LAN hostname are not refused.
+    if (!remoteOn && !_isAllowedLoopbackHost(host)) {
       return HttpStatus.forbidden;
     }
 
@@ -325,17 +449,106 @@ class RouterServer {
     }
 
     if (authSecret == null) {
-      // No secret: only callers on this machine may use private endpoints.
-      return fromLoopback ? null : HttpStatus.forbidden;
+      // No hub secret means this router has no authorized HTTP client: the app
+      // reaches Hermes directly and the desktop bridge carries its own token.
+      // Refuse instead of handing whoever can open a loopback socket the
+      // Hermes API key (#1531). The caller's own header is never forwarded.
+      return fromLoopback ? HttpStatus.unauthorized : HttpStatus.forbidden;
     }
 
     if (authorizationHeader == null || authorizationHeader.isEmpty) {
       return HttpStatus.forbidden;
     }
-    if (authorizationHeader != 'Bearer $authSecret') {
+    if (!constantTimeEquals(authorizationHeader, 'Bearer $authSecret')) {
       return HttpStatus.unauthorized;
     }
     return null;
+  }
+
+  /// Largest request body the router buffers on `/v1/*` (chat payloads).
+  static const int maxV1BodyBytes = 8 * 1024 * 1024;
+
+  /// Largest request body on every other route.
+  static const int maxOtherBodyBytes = 1024 * 1024;
+
+  /// The body cap for [path]: [maxV1BodyBytes] under `/v1`, else
+  /// [maxOtherBodyBytes]. No route is uncapped (#1536).
+  @visibleForTesting
+  static int bodyLimitForPath(String path) {
+    final isV1 = path == '/v1' || path.startsWith('/v1/');
+    return isV1 ? maxV1BodyBytes : maxOtherBodyBytes;
+  }
+
+  /// Rejects an oversized body with 413 before it is buffered: a declared
+  /// Content-Length over the cap is refused at once, and an undeclared or
+  /// understated length is counted while streaming and cut off at the cap.
+  /// Runs after authentication, so only authorized callers reach it.
+  Middleware _bodyLimitMiddleware() {
+    return (Handler innerHandler) {
+      return (Request request) async {
+        final limit = bodyLimitForPath(request.requestedUri.path);
+        final declared = request.contentLength;
+        if (declared != null && declared > limit) {
+          return _payloadTooLarge(limit);
+        }
+        // Count while streaming. On overflow, answer at once and keep
+        // discarding the rest of the upload (nothing is stored) so the 413
+        // is flushed before `Connection: close` ends the socket; cancelling
+        // the read instead would drop the connection without an answer.
+        final bytes = BytesBuilder(copy: false);
+        final outcome = Completer<Response?>();
+        var overflowed = false;
+        request.read().listen(
+          (chunk) {
+            if (overflowed) return;
+            if (bytes.length + chunk.length > limit) {
+              overflowed = true;
+              bytes.clear();
+              outcome.complete(_payloadTooLarge(limit));
+              return;
+            }
+            bytes.add(chunk);
+          },
+          onDone: () {
+            if (!outcome.isCompleted) outcome.complete(null);
+          },
+          onError: (Object error, StackTrace stack) {
+            if (!outcome.isCompleted) outcome.completeError(error, stack);
+          },
+          cancelOnError: true,
+        );
+        final tooLarge = await outcome.future;
+        if (tooLarge != null) return tooLarge;
+        return innerHandler(request.change(body: bytes.takeBytes()));
+      };
+    };
+  }
+
+  static Response _payloadTooLarge(int limit) {
+    return Response(
+      HttpStatus.requestEntityTooLarge,
+      body: jsonEncode({
+        'error': 'Request body too large',
+        'max_bytes': limit,
+      }),
+      headers: {'Content-Type': 'application/json', 'Connection': 'close'},
+    );
+  }
+
+  /// Compares two strings without stopping at the first differing byte, so the
+  /// bearer check does not tell a caller how many leading characters it
+  /// guessed right (#1536). The length difference is folded into the result
+  /// instead of being compared first: the loop always walks the longer input.
+  @visibleForTesting
+  static bool constantTimeEquals(String a, String b) {
+    final x = utf8.encode(a);
+    final y = utf8.encode(b);
+    var diff = x.length ^ y.length;
+    final length = x.length > y.length ? x.length : y.length;
+    for (var i = 0; i < length; i++) {
+      diff |= (i < x.length ? x[i] : 0) ^ (i < y.length ? y[i] : 0);
+    }
+    return diff == 0;
   }
 
   /// Hostnames the embedded router accepts when bound to loopback only.
@@ -415,6 +628,10 @@ class RouterServer {
     return (Handler innerHandler) {
       return (Request request) {
         final authHeader = request.headers['authorization'];
+        final info = request.context['shelf.io.connection_info'];
+        final remoteAddress = info is HttpConnectionInfo
+            ? info.remoteAddress.address
+            : null;
         final decision = accessDecision(
           path: request.requestedUri.path,
           fromLoopback: _isLoopbackRequest(request),
@@ -424,7 +641,9 @@ class RouterServer {
           origin: request.headers['origin'],
           method: request.method,
           contentType: request.headers['content-type'],
-          allowRemoteAccess: allowRemoteAccess,
+          lanAccessEnabled: lanAccessEnabled,
+          tailscaleAccessEnabled: tailscaleAccessEnabled,
+          remoteAddress: remoteAddress,
         );
         if (decision == null) return innerHandler(request);
 
@@ -451,11 +670,12 @@ class RouterServer {
 
         final isBridge =
             request.requestedUri.path.startsWith(DesktopBridge.pathPrefix);
+        final remoteOn = lanAccessEnabled || tailscaleAccessEnabled;
         final String message;
         if (isBridge && !_isLoopbackRequest(request)) {
           message = 'This endpoint is only available on this computer';
         } else if (!_isAllowedLoopbackHost(request.headers['host']) &&
-            (!allowRemoteAccess || isBridge)) {
+            (!remoteOn || isBridge)) {
           message = 'Invalid Host header';
         } else if (!_isAllowedOrigin(request.headers['origin'])) {
           message = 'Origin not allowed';

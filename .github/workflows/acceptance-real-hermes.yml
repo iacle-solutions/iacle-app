@@ -1,0 +1,194 @@
+name: "Acceptance (real Hermes)"
+
+# Installs the pinned Hermes (assets/pistisai/hermes/supported-hermes.json),
+# starts it on loopback and runs the Flutter acceptance tests in
+# integration_test/acceptance/ against it, through the app's real Hermes
+# client. Not a required check yet (plan WP-03); branch protection is the
+# owner's to change.
+#
+# Profiles: the job is a matrix over the app's two DeploymentProfile values,
+# personal and sealed (lib/services/deployment_profile.dart). Each leg runs all
+# of integration_test/acceptance/ with --dart-define=ACCEPTANCE_PROFILE set;
+# j2_profile_test.dart asserts that profile's cloud policy and one real model
+# answer through Hermes. An unset or unknown profile fails.
+#
+# Model path (labelled in each leg's job summary and log):
+#  - hosted: personal leg with the repository secret ACCEPTANCE_MODEL_API_KEY
+#    plus the repository variables ACCEPTANCE_MODEL_ID (the pinned model) and
+#    ACCEPTANCE_MODEL_BASE_URL (OpenAI-compatible endpoint). Unchanged.
+#  - local: every other case (fork pull requests, no secret, and always the
+#    sealed leg, which must not use a hosted model). The pinned llama.cpp and
+#    the SHA-256-pinned GGUF are fetched by scripts/hermes/fetch-local-model.sh
+#    and served on loopback at temperature 0 with a fixed seed. If the fetch or
+#    the server fails, the leg fails by name; it never falls back to a skip.
+# A missing or unhealthy runtime always fails.
+#
+# Provider-side failure handling (#1523): ACCEPTANCE_MODEL_ID currently points
+# at a free-tier OpenRouter model (nvidia/nemotron-3-ultra-550b-a55b:free).
+# Free tiers return HTTP 429 on rate limits and HTTP 402 when the account is
+# out of credit; both look identical to a product defect in the chat-turn
+# test (an empty model answer). The chosen policy is option (1) from issue
+# #1523: scripts/run_acceptance_real_hermes.sh retries the flutter test once
+# when the log contains an HTTP 402/429 signal, and writes a
+# "model route unavailable: HTTP <code>" line to the step summary so the
+# job reports infrastructure rather than a regression. The other options
+# were rejected: (2) top up the OpenRouter balance ($5 buys ~750 runs at
+# this model's prices, but is a recurring spend) and (3) accept the
+# flakiness (the issue's premise is that an unexplained red is the
+# failure). The current credit situation is documented in the
+# ACCEPTANCE_MODEL_ID variable description; top up the secret's backing
+# account or pin a paid id there to switch to option (2).
+#
+# Egress audit (#1347): all_test.dart puts a recording proxy on loopback in
+# front of every dart:io client of the app process for the whole run
+# (test/helpers/egress_audit.dart). Loopback is allowed; any other host must be
+# in docs/governance/legal/egress-register.json for the leg's profile (sealed:
+# none), or the leg fails and names the host. The leg prints and summarises one
+# "EGRESS AUDIT" line; a log without it fails. The "Helper tests" step proves
+# the failure path (an unregistered host fails by name) without any network.
+# The Hermes runtime and the model server are other processes and not covered.
+#
+# UI journey (#1347): all_test.dart also starts the real app and drives its
+# screens (integration_test/acceptance/ui_journey_test.dart): setup wizard,
+# connection to the loopback Hermes, chat with the model's reply on screen,
+# Settings and the privacy switches. The log must hold its "UI JOURNEY step"
+# lines or the leg fails. The app needs an OS keyring to finish setup, so the
+# script runs it in a private D-Bus session with a throwaway gnome-keyring
+# (dbus and gnome-keyring below) and a clean XDG_DATA_HOME.
+#
+# Outbound hosts, CI only (the app gains none, nothing is deployed): package
+# downloads; the llama.cpp release asset on github.com; the Docker Hub model
+# registry (auth.docker.io, registry-1.docker.io and its blob CDN) for the
+# GGUF; and, on the hosted path only, Hermes calling the configured model
+# endpoint.
+
+on:
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+concurrency:
+  group: acceptance-real-hermes-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  acceptance:
+    name: "Acceptance (real Hermes, Linux, xvfb, ${{ matrix.profile }})"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [personal, sealed]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          submodules: recursive
+
+      - name: Choose the model path
+        id: model
+        env:
+          HAVE_KEY: ${{ secrets.ACCEPTANCE_MODEL_API_KEY != '' && vars.ACCEPTANCE_MODEL_ID != '' && vars.ACCEPTANCE_MODEL_BASE_URL != '' }}
+          PROFILE: ${{ matrix.profile }}
+        run: |
+          if [ "$HAVE_KEY" = "true" ] && [ "$PROFILE" = "personal" ]; then
+            path=hosted
+          else
+            path=local
+          fi
+          echo "path=$path" >> "$GITHUB_OUTPUT"
+          echo "Profile $PROFILE, model path: $path"
+
+      - name: Pinned local model on loopback (temperature 0)
+        id: local
+        if: steps.model.outputs.path == 'local'
+        run: |
+          bash scripts/hermes/fetch-local-model.sh --work "$RUNNER_TEMP/local-model"
+          echo "base-url=$(sed -n 's/^LOCAL_MODEL_BASE_URL=//p' "$RUNNER_TEMP/local-model/env")" >> "$GITHUB_OUTPUT"
+          echo "model-id=$(sed -n 's/^LOCAL_MODEL_ID=//p' "$RUNNER_TEMP/local-model/env")" >> "$GITHUB_OUTPUT"
+          echo "context-length=$(sed -n 's/^LOCAL_MODEL_CTX=//p' "$RUNNER_TEMP/local-model/env")" >> "$GITHUB_OUTPUT"
+
+      - name: Pinned Hermes on loopback
+        id: hermes
+        uses: ./.github/actions/hermes-service
+        with:
+          model-api-key: ${{ steps.model.outputs.path == 'hosted' && secrets.ACCEPTANCE_MODEL_API_KEY || 'local-model-no-key' }}
+          model-id: ${{ steps.model.outputs.path == 'hosted' && vars.ACCEPTANCE_MODEL_ID || steps.local.outputs.model-id }}
+          model-base-url: ${{ steps.model.outputs.path == 'hosted' && vars.ACCEPTANCE_MODEL_BASE_URL || steps.local.outputs.base-url }}
+          model-context-length: ${{ steps.local.outputs.context-length }}
+
+      - name: Ensure cnativeapi native sources
+        shell: bash
+        run: bash scripts/ci/ensure_cnativeapi_sources.sh
+
+      - name: Install Linux dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq \
+            clang cmake ninja-build pkg-config xvfb \
+            libgtk-3-dev liblzma-dev libstdc++-12-dev \
+            libayatana-appindicator3-dev libsecret-1-dev \
+            libcurl4-openssl-dev libnotify-dev libjsoncpp-dev \
+            libsqlite3-dev libgstreamer1.0-dev \
+            libgstreamer-plugins-base1.0-dev \
+            dbus gnome-keyring
+
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2  # v2
+        with:
+          flutter-version-file: pubspec.yaml
+          channel: "stable"
+          cache: true
+
+      - name: Prepare
+        run: |
+          flutter pub get
+          bash tool/brand.sh pistisai
+
+      # A transient egress error while the sqlite3 build hook downloads its
+      # prebuilt SQLite library fails the job, and the hook does not retry
+      # (#1303). Restore the verified download instead of fetching it again.
+      - uses: ./.github/actions/sqlite3-prebuilt-cache
+
+      - name: Helper tests (they must fail when they should)
+        run: flutter test test/acceptance
+
+      - name: Run the acceptance tests against real Hermes
+        env:
+          ACCEPTANCE_MODEL_ID: ${{ steps.model.outputs.path == 'hosted' && vars.ACCEPTANCE_MODEL_ID || steps.local.outputs.model-id }}
+          ACCEPTANCE_MODEL_PATH: ${{ steps.model.outputs.path }}
+        run: bash scripts/run_acceptance_real_hermes.sh --profile "${{ matrix.profile }}" --state-dir "${{ steps.hermes.outputs.state-dir }}"
+
+      - name: A missing runtime fails the runner, it does not skip
+        run: |
+          if bash scripts/run_acceptance_real_hermes.sh --profile "${{ matrix.profile }}" --state-dir "$RUNNER_TEMP/no-such-state"; then
+            echo "The acceptance runner passed without a Hermes runtime" >&2
+            exit 1
+          fi
+
+      - name: Stop Hermes
+        if: always()
+        run: bash scripts/hermes/stop-hermes.sh --state-dir "$RUNNER_TEMP/hermes-state"
+
+      - name: Stop the local model
+        if: always()
+        run: |
+          pidfile="$RUNNER_TEMP/local-model/llama-server.pid"
+          if [ -f "$pidfile" ]; then kill "$(cat "$pidfile")" 2>/dev/null || true; fi
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
+        with:
+          name: acceptance-real-hermes-logs-${{ matrix.profile }}
+          path: |
+            build/acceptance/
+            ${{ runner.temp }}/hermes-state/gateway.log
+            ${{ runner.temp }}/local-model/llama-server.log
+            ${{ runner.temp }}/local-model/pins.txt
+          if-no-files-found: ignore

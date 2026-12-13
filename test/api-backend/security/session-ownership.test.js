@@ -3,15 +3,16 @@
  * for account A plus a stolen session token from account B must not read,
  * overwrite or invalidate B's session (Cursor HIGH finding, 2026-11-24).
  */
+import { createHash, randomBytes } from 'node:crypto';
 import { jest, describe, it, expect, beforeAll, beforeEach } from '@jest/globals';
 
 const mockDb = { query: jest.fn() };
 let callerUserId = 'user-owner';
+const sha = (t) => createHash('sha256').update(t).digest('hex');
 const victimOwnerId = 'user-owner';
 
 const victimSession = {
   id: 'session-1',
-  session_token: 'victim-token',
   expires_at: new Date(Date.now() + 60000).toISOString(),
   jwt_access_token: 'victim-access',
   jwt_id_token: 'victim-id',
@@ -61,11 +62,23 @@ jest.unstable_mockModule('../../../services/api-backend/logger.js', () => ({
 }));
 
 process.env.NODE_ENV = 'test';
+// IdP tokens are encrypted at rest (#1554); the key is generated per run.
+process.env.SESSION_TOKEN_ENC_KEY = randomBytes(32).toString('base64');
 
 let app;
 let request;
+let tokenCrypto;
 
 beforeAll(async () => {
+  tokenCrypto = await import('../../../services/api-backend/utils/token-crypto.js');
+  victimSession.user_id = victimOwnerId;
+  for (const [col, plain] of [
+    ['jwt_access_token', 'victim-access'],
+    ['jwt_id_token', 'victim-id'],
+    ['refresh_token', 'victim-refresh'],
+  ]) {
+    victimSession[col] = tokenCrypto.encryptToken(plain, victimOwnerId);
+  }
   const express = (await import('express')).default;
   const router = (
     await import('../../../services/api-backend/routes/sessions.js')
@@ -113,7 +126,7 @@ describe('session ownership (Cursor HIGH finding)', () => {
     expect(res.body.session.refreshToken).toBe('victim-refresh');
     const [sql, params] = sessionCalls()[0];
     expect(sql).toMatch(/s\.user_id = \$2/);
-    expect(params).toEqual(['victim-token', 'user-owner']);
+    expect(params).toEqual([sha('victim-token'), 'user-owner']);
   });
 
   it('GET validate with a stolen token from another account returns 404 and no tokens', async () => {
@@ -125,7 +138,7 @@ describe('session ownership (Cursor HIGH finding)', () => {
 
     expect(res.body).not.toHaveProperty('session');
     expect(JSON.stringify(res.body)).not.toContain('victim-refresh');
-    expect(sessionCalls()[0][1]).toEqual(['victim-token', 'user-attacker']);
+    expect(sessionCalls()[0][1]).toEqual([sha('victim-token'), 'user-attacker']);
   });
 
   it('POST validate accepts the token in the body, still owner-scoped', async () => {
@@ -136,7 +149,7 @@ describe('session ownership (Cursor HIGH finding)', () => {
       .expect(200);
 
     expect(res.body.session.jwtAccessToken).toBe('victim-access');
-    expect(sessionCalls()[0][1]).toEqual(['victim-token', 'user-owner']);
+    expect(sessionCalls()[0][1]).toEqual([sha('victim-token'), 'user-owner']);
   });
 
   it('PUT tokens cannot overwrite another account\'s stored IdP tokens', async () => {
@@ -153,13 +166,13 @@ describe('session ownership (Cursor HIGH finding)', () => {
 
     const [sql, params] = sessionCalls()[0];
     expect(sql).toMatch(/user_id = \$5/);
-    expect(params).toEqual([
-      'attacker-access',
-      undefined,
-      'attacker-refresh',
-      'victim-token',
-      'user-attacker',
-    ]);
+    // Written encrypted and bound to the caller's id, never as plaintext.
+    expect(params.slice(3)).toEqual([sha('victim-token'), 'user-attacker']);
+    expect(params[0]).toMatch(/^v1:/);
+    expect(params[1]).toBeNull();
+    expect(params[2]).toMatch(/^v1:/);
+    expect(JSON.stringify(params)).not.toMatch(/attacker-access|attacker-refresh/);
+    expect(tokenCrypto.decryptToken(params[0], 'user-attacker')).toBe('attacker-access');
   });
 
   it('DELETE legacy route cannot invalidate another account\'s session', async () => {
@@ -170,8 +183,8 @@ describe('session ownership (Cursor HIGH finding)', () => {
       .expect(404);
 
     const [sql, params] = sessionCalls()[0];
-    expect(sql).toMatch(/session_token = \$1 AND user_id = \$2/);
-    expect(params).toEqual(['victim-token', 'user-attacker']);
+    expect(sql).toMatch(/session_token_hash = \$1 AND user_id = \$2/);
+    expect(params).toEqual([sha('victim-token'), 'user-attacker']);
   });
 
   it('POST invalidate cannot invalidate another account\'s session', async () => {
@@ -182,7 +195,7 @@ describe('session ownership (Cursor HIGH finding)', () => {
       .send({ sessionToken: 'victim-token' })
       .expect(404);
 
-    expect(sessionCalls()[0][1]).toEqual(['victim-token', 'user-attacker']);
+    expect(sessionCalls()[0][1]).toEqual([sha('victim-token'), 'user-attacker']);
   });
 
   it('rejects a request with no resolvable identity', async () => {

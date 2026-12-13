@@ -1,15 +1,15 @@
 # CI/CD Quick Reference
 
-Release automation starts with a push to `main`. [Web Deploy](../../../.github/workflows/deploy-web.yml) is the deploy-chain entry point (see [Deploy trigger chain](DEPLOY_TRIGGER_CHAIN.md)). [Auto Version Bump](../../../.github/workflows/auto-version-bump.yml) still runs on that push and opens a version-bump PR; it does not gate deploys.
+Release automation starts with a version tag. [Auto Version Bump](../../../.github/workflows/auto-version-bump.yml) is run by hand (`workflow_dispatch`) and pushes `vX.Y.Z+BUILD`. Pushing to `main` deploys nothing (see [Deploy trigger chain](DEPLOY_TRIGGER_CHAIN.md)).
 
 ```text
-push to main
-  -> Web Deploy
-    -> Desktop Build, Mobile Build, Backend Deploy
-  -> Auto Version Bump (opens version PR; merge re-triggers Web Deploy)
+dispatch Auto Version Bump
+  -> tag vX.Y.Z+BUILD
+    -> Web Deploy, Backend Deploy (approval in the production environment)
+    -> Desktop Build, Mobile Build
 ```
 
-Web Deploy must complete successfully before the three downstream workflows proceed. Each of them also accepts `workflow_dispatch`. Desktop Build additionally runs on tags matching `v*`.
+Web Deploy and Backend Deploy accept a tag push or a `workflow_dispatch` on a tag. Desktop and Mobile also accept `workflow_dispatch`.
 
 | Workflow | File | What it ships |
 | --- | --- | --- |
@@ -23,11 +23,21 @@ Flutter CI pins the exact version in root `pubspec.yaml` `environment.flutter` (
 
 There is no `deployment.yml` or `build-pipeline.yml` in `.github/workflows/`. [Unified Deployment Workflow](../../archive/historical-reports/operations/cicd/UNIFIED_DEPLOYMENT_WORKFLOW.md) describes that older pipeline and is not the current path.
 
+## Runner Security
+
+Pistisai uses GitHub-hosted runners (`ubuntu-24.04`) for all CI jobs. This provides:
+
+- **Per-job isolation**: Fresh VM for each job
+- **Ephemeral state**: No data persists between jobs
+- **GitHub-managed security**: Infrastructure patches and isolation
+
+For details, see [CI Runner Security](CI_RUNNER_SECURITY.md).
+
 ## Commands
 
 ```bash
-# Rebuild and deploy the web image without waiting for a version bump
-gh workflow run "🌐 Web Deploy" --ref main
+# Re-run the web deploy for the highest release tag (no approval step: the tag is the gate)
+gh workflow run "🌐 Web Deploy" --ref vX.Y.Z+BUILD
 
 # Android APKs only (the default)
 gh workflow run "📱 Mobile Build & Release" --ref main

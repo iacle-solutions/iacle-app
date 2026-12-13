@@ -1,6 +1,6 @@
 # Privacy Policy
 
-_Last updated: 1 December 2026 · Effective: 1 December 2026_
+_Last updated: 4 December 2026 · Effective: 4 December 2026_
 
 > The public copy of this policy is at
 > [https://example.com/privacy](https://example.com/privacy) (`web/privacy.html`).
@@ -92,6 +92,29 @@ app sends:
 Turning the switch off stops new uploads but does not delete data already on our
 server.
 
+**Host allowlist (partial).** Most of the app's own HTTP clients refuse any
+request to a host that is not on this device or local network, not in our
+published list of hosts, and not the address of an endpoint you configured (your
+agent gateway or Hermes URL, or the base URL of a provider you added). This
+covers the cloud model providers (GLM, Kimi, Gemini), the update check, the
+calls to the Hermes runtime and local model servers, the account, admin,
+conversation, backup, billing and log-upload calls to our server, the device
+connector and the brain sync. It does not yet cover the mobile hub pairing probe,
+the developer API tester in the debug screen, WebSocket and tunnel connections,
+mailbox (IMAP/SMTP) connections and
+third-party SDKs. The hosts of your configured endpoints are read from your
+saved settings and kept in memory; only host names are kept.
+
+**Request ledger (on this device, guarded clients only).** For each request made
+through that client, allowed or refused, the app writes one row to the local
+database on this device: the time, the host name, the reason code and whether
+it was allowed. It does not store the path, query string, headers or body. The
+newest 5,000 rows are kept and older rows are deleted. The ledger is not sent
+to us. It covers only the guarded clients described above, not every request the app
+makes. You can read it, newest first and filtered by allowed or blocked, in
+Settings > General > Network activity log. The screen is read-only and the app
+has no way to export it.
+
 **Chat history on our server.** The app sends your conversations to our server
 only when you are signed in **and** the Cloud services switch is on. That
 includes the web app. The web app has no chat store in the browser: with the
@@ -132,6 +155,19 @@ When you click **Check Now** in the update section of Settings, the app asks Git
 download page opens a GitHub link; GitHub sees your IP address for those requests.
 Images in release notes load only when you click them.
 
+When you click **Install** for Hermes in the setup wizard, the app downloads the vendor's
+installer (`install.sh`) from `https://raw.githubusercontent.com/NousResearch/hermes-agent/<tag>/scripts/install.sh`,
+where `<tag>` is the release tag this build of the app was tested with
+(`assets/pistisai/hermes/supported-hermes.json`, e.g. `v0.23.6`). The app pins the installer
+to that tag so a new upstream release cannot silently change what gets installed. The
+installer then runs on this computer; that host and any package registries the installer
+contacts (for example `pypi.org` and `files.pythonhosted.org` to fetch the Python packages
+the gateway needs) see your IP address and the files requested. Nothing is downloaded unless
+you click Install, and the app sends nothing about you or your data in that request. A CI
+operator can override the installer URL with the `HERMES_INSTALL_URL` environment variable,
+which is the only situation in which `https://hermes-agent.nousresearch.com/install.sh` (the
+vendor's moving "install the current stable" page) is contacted.
+
 ### 2.4 Spoken replies
 
 Microsoft online speech (through the `edge-tts` tool) is **off by default**.
@@ -153,7 +189,7 @@ select that
 provider, the prompt and conversation content you send are transmitted to that
 provider under their own terms. Local agent runtimes (for example Hermes) and
 local support model providers (Ollama, LM Studio) stay on your machine unless
-you point them elsewhere. Client-facing data flow:
+you point them elsewhere. The Hermes runtime may also contact `https://openrouter.ai` at startup to look up model metadata; Pistisai does not yet block this. Client-facing data flow:
 `docs/governance/legal/CLOUD_PROVIDER_DATA_FLOW.md`.
 
 ### 2.6 Camera, microphone, screen, and desktop control
@@ -180,8 +216,9 @@ is collected while you use the app without signing in.
   your last activity, your IP address and the user agent of your browser or app.
   The app can also copy its sign-in tokens (access, ID and refresh token) into
   that session record so that it can read them back from the server. These tokens
-  are stored as the app sends them; the database does not encrypt them
-  separately. They are used only to restore your signed-in session. The server
+  are encrypted by our server (AES-256-GCM, bound to your account) before they
+  are written to the database; the key is held in the server's configuration,
+  not in the database. They are used only to restore your signed-in session. The server
   deletes sessions after they expire (it checks every 15 minutes) and keeps a
   limited number of active sessions per account; a session you sign out of is
   marked inactive and deleted when it expires.
@@ -228,26 +265,7 @@ IP address, as it does for any script loaded from that host. We keep this host
 because the free plan does not let us remove or rebrand the beacon; that needs
 a paid Cloudflare plan. It is separate from sign-in (section 2.1).
 
-### 2.9 Optional Slack posts for email triage
-
-Off by default, and not running yet: email triage needs a connected mailbox
-(section 2.10) and the app does not start triage on its own today. When it does run, a decision
-(urgent, routine or spam) is posted to Slack only if you turn on **Post triage
-results to Slack** (Connectors, then a connector's detail page) and save a
-Slack incoming webhook URL there. The app accepts only addresses of the form
-`https://hooks.slack.com/services/...`, over https, and contacts no other host
-for this. Each post contains the category, whether keyword rules or the local
-model decided it, and a short reference derived from a hash of the message
-identifier. It never contains the subject, sender, body, attachments or account
-name. Slack receives the post, your IP address and the channel the webhook
-belongs to, and handles them under its own terms. The webhook URL is stored in
-the operating system's secure storage on this device and is not written to
-logs or to the audit journal; removing the webhook deletes it and turns the
-setting off. Posts already delivered stay in Slack. Each decision is recorded
-in the local audit journal on this device. The web build does not offer this
-setting.
-
-### 2.10 Your own mailbox (IMAP)
+### 2.9 Your own mailbox (IMAP)
 
 Off until you connect a mailbox yourself (Connectors, then **IMAP mailbox**).
 Desktop app only; the web build does not offer it. You type the address of your
@@ -270,6 +288,19 @@ mark messages as read or change the mailbox. An optional switch, off by default,
 lets an agent write drafts. Drafts stay inside the app, are kept in memory only
 and are lost when the app closes; nothing is written to your mailbox. This
 connector has no code to send email, so nothing is sent through it.
+
+**Triage inbox now** (on the same page) runs only when you press it. It lists
+and reads up to 20 recent messages and sorts each one as urgent, routine or
+spam. To decide, the app sends the sender, the subject and the first part of the
+text to a model running on this computer (Ollama, LM Studio or llama.cpp at a
+loopback address), never to a remote or cloud model. When no such model is
+found, or its answer is not usable, built-in keyword rules decide instead. The
+categories and any draft replies you write are shown in the app and kept in
+memory only; they are lost when the app closes. The local audit journal records
+each decision as the category, how it was decided and a short reference
+derived from a hash of the message identifier, never the subject, sender or
+text. The app posts triage results nowhere else and sends no notification
+outside the app.
 
 Your password is stored in the operating system's secure storage on this device
 and is not written to logs, to the audit journal or to any result. Disconnecting
@@ -308,7 +339,7 @@ including the Limited Use requirements. Specifically:
 ## 5. How we store and protect your information
 
 - **On-device:** app content is stored locally on your machine. Desktop and mobile encrypt `local_brain.sqlite` with AES-256 (SQLCipher-compatible) and chat history (`conversations.json.enc`) with AES-256, with keys in the operating system keystore; also protect the volume with your operating system's disk encryption. The Android app opts out of Android system backup, so its data is not copied to cloud backups or to another device during transfer.
-- **Authentication:** sign-in is handled by Cloudflare Access; our service stores your email address, account identifier and the profile fields listed in section 2.1, plus the session records in section 2.7. Sign-in tokens copied to a session record are stored as sent, not encrypted in the database.
+- **Authentication:** sign-in is handled by Cloudflare Access; our service stores your email address, account identifier and the profile fields listed in section 2.1, plus the session records in section 2.7. Sign-in tokens copied to a session record are encrypted by our server before they are written to the database.
 - **Chat history on our server:** conversations are stored in our database, including message text, only when you are signed in and Cloud services is on (desktop, mobile and web). They are not end-to-end encrypted.
 - **In transit:** connections to first-party services use encrypted transport
   (HTTPS/TLS). Private device-to-device connectivity is available via Tailscale.
@@ -331,7 +362,6 @@ We share information only in these limited circumstances:
 - **Microsoft speech service** — only when you enable Microsoft online speech, the text of replies read aloud with that online voice;
 - **Optional cloud model providers (Zhipu, Moonshot, Google Gemini)** — only when you enable cloud LLM providers, a build includes their API key, and you use that provider;
 - **Your mail server** — only if you connect a mailbox: your username, password and the requests to list and read your mail, sent over TLS directly from your device to the host you entered (section 2.10);
-- **Slack** — only if you turn on Slack posts for email triage and save a webhook: the category, how it was decided and a short reference for each triage decision, sent to `https://hooks.slack.com` (section 2.9);
 - **Runtimes and providers you choose** — only the data you direct Pistisai to send to them.
 
 We do not sell, rent, or trade your personal information.

@@ -1,6 +1,12 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:pistisai/services/egress_guard.dart';
+import 'package:pistisai/services/tailscale_dns_name.dart';
+
+/// Client for the one-shot calls in this file; refuses hosts that are not
+/// local, registered or user-configured (#1347).
+final http.Client _egressHttp = EgressGuard.live.wrapClient();
 
 /// Tailscale VPN integration for secure mobile-to-PC connectivity.
 ///
@@ -28,7 +34,7 @@ class TailscaleIntegrationService {
   /// Check if Tailscale daemon is running
   Future<bool> isTailscaleDaemonRunning() async {
     try {
-      final response = await http.get(
+      final response = await _egressHttp.get(
         Uri.parse(_tailscaleStatusEndpoint),
       ).timeout(_apiTimeout);
 
@@ -42,7 +48,7 @@ class TailscaleIntegrationService {
   /// Get Tailscale status and device information
   Future<TailscaleStatus?> getTailscaleStatus() async {
     try {
-      final response = await http.get(
+      final response = await _egressHttp.get(
         Uri.parse(_tailscaleStatusEndpoint),
       ).timeout(_apiTimeout);
 
@@ -62,7 +68,7 @@ class TailscaleIntegrationService {
   /// Get list of connected Tailscale peers (other devices on the network)
   Future<List<TailscalePeer>> getTailscalePeers() async {
     try {
-      final response = await http.get(
+      final response = await _egressHttp.get(
         Uri.parse(_tailscalePeersEndpoint),
       ).timeout(_apiTimeout);
 
@@ -153,7 +159,7 @@ class TailscaleIntegrationService {
       final url = await getHermesApiUrlViaTs(hermesPort: hermesPort);
       if (url == null) return false;
 
-      final response = await http.get(
+      final response = await _egressHttp.get(
         Uri.parse('$url/health'),
       ).timeout(_apiTimeout);
 
@@ -189,16 +195,28 @@ class TailscaleStatus {
 
   static TailscaleStatus? fromJson(Map<String, dynamic> json) {
     try {
+      final self = json['Self'];
       final ips = <String>[];
-      if (json['TailscaleIPs'] is List) {
-        for (final ip in json['TailscaleIPs'] as List) {
-          ips.add(ip as String);
-        }
+      // The daemon reports this device's addresses under Self; the top-level
+      // key is kept for older payloads and existing fixtures.
+      final rawIps = self is Map && self['TailscaleIPs'] is List
+          ? self['TailscaleIPs'] as List
+          : json['TailscaleIPs'] is List
+              ? json['TailscaleIPs'] as List
+              : const <dynamic>[];
+      for (final ip in rawIps) {
+        if (ip is String) ips.add(ip);
       }
 
       return TailscaleStatus(
-        selfHostname: json['Self']?['HostName'] as String? ?? 'unknown',
-        selfTailnetName: json['Self']?['TailnetName'] as String? ?? 'unknown',
+        selfHostname:
+            (self is Map ? self['HostName'] as String? : null) ?? 'unknown',
+        // The suffix is a top-level field on the daemon's status, not a key on
+        // Self — reading Self.TailnetName always yielded 'unknown' (#1569).
+        selfTailnetName:
+            magicDnsSuffixFromStatus(json) ??
+                (self is Map ? self['TailnetName'] as String? : null) ??
+                'unknown',
         tailscaleIps: ips,
         isOnline: json['BackendState'] == 'Running',
         dns: json['DNSConfig']?['Nameservers']?.first as String?,

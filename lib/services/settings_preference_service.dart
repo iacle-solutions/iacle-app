@@ -6,8 +6,31 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../config/app_config.dart';
 import '../database/local_brain_key_store.dart';
 import 'deployment_profile.dart';
+import 'user_endpoint_hosts.dart';
 
 enum BackendType { hermes }
+
+/// What this computer is in a multi-device setup (#1490).
+///
+/// [hub] runs Hermes locally and serves other devices; [client] does not
+/// install Hermes and instead joins an existing hub over Tailscale.
+enum AppRole {
+  hub,
+  client;
+
+  /// Reads the stored value, returning null for anything unrecognised so an
+  /// unknown future role never silently becomes the hub.
+  static AppRole? decode(String? raw) {
+    switch (raw) {
+      case 'hub':
+        return AppRole.hub;
+      case 'client':
+        return AppRole.client;
+      default:
+        return null;
+    }
+  }
+}
 
 /// A transient keychain/key-store read failure. Distinct from "no token
 /// stored" so startup never overwrites an existing hub token (#981).
@@ -109,8 +132,15 @@ class SettingsPreferenceService {
   static const String _remoteHubAccessKey =
       'settings_remote_hub_access_enabled';
   static const String _remoteHubTokenKey = 'settings_remote_hub_token';
+  static const String _appRoleKey = 'settings_app_role';
   static const String _setupWizardDeferredKey =
       'settings_setup_wizard_deferred';
+  // Separate LAN / Tailscale opt-ins (#1579). Each lives in prefs as a
+  // visible consent choice; the bearer token is shared with the legacy
+  // remote-hub-access setting (one token, two switches).
+  static const String _lanAccessKey = 'settings_lan_access_enabled';
+  static const String _tailscaleAccessKey =
+      'settings_tailscale_access_enabled';
 
   // Mobile Settings
   static const String _biometricAuthKey = 'settings_biometric_auth_enabled';
@@ -532,6 +562,7 @@ class SettingsPreferenceService {
       await prefs.remove(_gatewayUrlKey);
     } else {
       await prefs.setString(_gatewayUrlKey, value);
+      UserEndpointHosts.instance.remember(value);
     }
   }
 
@@ -591,6 +622,7 @@ class SettingsPreferenceService {
       await prefs.remove(_hermesUrlKey);
     } else {
       await prefs.setString(_hermesUrlKey, AppConfig.normalizeHermesUrl(value));
+      UserEndpointHosts.instance.remember(value);
     }
   }
 
@@ -683,9 +715,43 @@ class SettingsPreferenceService {
     return prefs.getBool(_remoteHubAccessKey) ?? false;
   }
 
+  /// The raw preference: null when no choice has ever been made, so a hub
+  /// setup can default it on without overriding a user who turned it off.
+  Future<bool?> remoteHubAccessPreference() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_remoteHubAccessKey);
+  }
+
   Future<void> setRemoteHubAccessEnabled(bool value) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_remoteHubAccessKey, value);
+  }
+
+  /// LAN opt-in for the embedded router (#1579). Off by default: the
+  /// embedded router stays on loopback until the user explicitly allows
+  /// other devices on the LAN. Takes effect on the next app restart.
+  Future<bool> isLanAccessEnabled() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_lanAccessKey) ?? false;
+  }
+
+  Future<void> setLanAccessEnabled(bool value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_lanAccessKey, value);
+  }
+
+  /// Tailscale opt-in for the embedded router (#1579). Off by default:
+  /// enabling LAN does not also expose the router on the tailnet, and
+  /// enabling Tailscale does not also expose it on the LAN. Takes effect
+  /// on the next app restart.
+  Future<bool> isTailscaleAccessEnabled() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_tailscaleAccessKey) ?? false;
+  }
+
+  Future<void> setTailscaleAccessEnabled(bool value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_tailscaleAccessKey, value);
   }
 
   /// Stable bearer token for the router when remote access is enabled.
@@ -722,6 +788,17 @@ class SettingsPreferenceService {
 
   Future<void> setRemoteHubToken(String value) async {
     await _secureVault.write(_remoteHubTokenKey, value);
+  }
+
+  /// The persisted hub/client role, or null when the user has not chosen yet.
+  Future<AppRole?> getAppRole() async {
+    final prefs = await SharedPreferences.getInstance();
+    return AppRole.decode(prefs.getString(_appRoleKey));
+  }
+
+  Future<void> setAppRole(AppRole role) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_appRoleKey, role.name);
   }
 
   Future<bool> isSetupWizardDeferred() async {

@@ -87,6 +87,7 @@ import adminMetricsRoutes from './routes/admin-metrics.js';
 import alertConfigurationRoutes from './routes/alert-configuration.js';
 import authAuditRoutes from './routes/auth-audit.js';
 import backupRecoveryRoutes from './routes/backup-recovery.js';
+import destinationRoutes from './routes/destination.js';
 import bridgePollingRoutes from './routes/bridge-polling-routes.js';
 import cacheMetricsRoutes from './routes/cache-metrics.js';
 import deprecationRoutes from './routes/deprecation.js';
@@ -119,6 +120,8 @@ import { SSHProxy } from './tunnel/ssh-proxy.js';
 import { AuthService } from './auth/auth-service.js';
 import { DatabaseMigratorPG } from './database/migrate-pg.js';
 import { AuthDatabaseMigratorPG } from './database/migrate-auth-pg.js';
+import { backfillSessionTokenEncryption } from './database/backfill-session-token-encryption.js';
+import { TokenCryptoError } from './utils/token-crypto.js';
 import { initializePool } from './database/db-pool.js';
 import { startMonitoring, stopMonitoring } from './database/pool-monitor.js';
 import dbHealthRoutes from './routes/db-health.js';
@@ -131,6 +134,7 @@ import { authenticateJWT } from './middleware/auth.js';
 import serviceVersionHandler from './routes/service-version.js';
 import { addTierInfo } from './middleware/tier-check.js';
 import { HealthCheckService } from './services/health-check.js';
+import { getBackupRecoveryService } from './services/backup-recovery-service.js';
 import {
   setDbMigrator,
   dbHealthHandler,
@@ -337,6 +341,7 @@ registerRoutes('/admin-metrics', adminMetricsRoutes);
 registerRoutes('/alert-configuration', alertConfigurationRoutes);
 registerRoutes('/auth-audit', authAuditRoutes);
 registerRoutes('/backup-recovery', backupRecoveryRoutes);
+registerRoutes('/destination', destinationRoutes);
 registerRoutes('/bridge-polling', bridgePollingRoutes);
 registerRoutes('/cache-metrics', cacheMetricsRoutes);
 registerRoutes('/deprecation', deprecationRoutes);
@@ -605,6 +610,21 @@ async function initializeTunnelSystem(retries = 10) {
       }
     }
 
+    // Encrypt any plaintext IdP tokens in user_sessions (#1554). Needs
+    // SESSION_TOKEN_ENC_KEY; without a valid key the session token endpoints
+    // refuse to read or write tokens (503) instead of storing plaintext.
+    try {
+      await backfillSessionTokenEncryption(dbMigrator.pool, { logger });
+    } catch (err) {
+      if (err instanceof TokenCryptoError && err.isKeyProblem) {
+        logger.error(
+          `${err.message}. Session IdP token endpoints will answer 503 until it is set.`,
+        );
+      } else {
+        throw err;
+      }
+    }
+
     // Set dbMigrator for health endpoint now that it's initialized
     setDbMigrator(dbMigrator);
 
@@ -816,6 +836,27 @@ async function startServer() {
       logger.error('Failed to initialize server', { error: error.message });
       isInitializing = false; // Allow health checks to proceed with degraded status
       // Keep listening so we can report errors via health endpoint, but don't exit
+    }
+
+    // Wire the backup scheduler so an idle deployment still creates
+    // backups (#1404). Interval is configurable via BACKUP_SCHEDULE_INTERVAL_MINUTES
+    // (default 60 minutes); set to 0 to disable.
+    try {
+      const intervalMinutes = parseInt(
+        process.env.BACKUP_SCHEDULE_INTERVAL_MINUTES ?? '60',
+        10,
+      );
+      if (Number.isFinite(intervalMinutes) && intervalMinutes > 0) {
+        await getBackupRecoveryService().scheduleBackups(intervalMinutes);
+      } else {
+        logger.info(
+          'Backup scheduler disabled (BACKUP_SCHEDULE_INTERVAL_MINUTES <= 0)',
+        );
+      }
+    } catch (error) {
+      logger.error('Failed to start backup scheduler', {
+        error: error.message,
+      });
     }
   });
 }

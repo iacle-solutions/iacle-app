@@ -47,7 +47,6 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-import uuid
 
 _log = logging.getLogger(__name__)
 
@@ -746,16 +745,19 @@ def _api_server_route_factory(native, adapter):
 
 
 # ---------------------------------------------------------------------------
-# Tool gate: screen-control consent and human approval of critical actions.
+# Tool gate: screen-control consent.
 #
-# pre_tool_call hook. Two outcomes, both enforced by Hermes itself:
+# pre_tool_call hook. One outcome, enforced by Hermes itself:
 #   {"action": "block", "message": ...}  the tool does not run.
-#   {"action": "approve", ...}           Hermes asks the human gate (SSE
-#                                        approval.request) and blocks the call
-#                                        on deny, timeout or gate error.
 # This hook never edits the user's config.yaml. Consent comes from a small
 # state file the desktop app writes inside <HERMES_HOME>/pistisai/. Anything
 # missing or unreadable means "not allowed".
+#
+# It does NOT escalate a tool call to the human-approval gate. It used to: every
+# `terminal`, `execute_code`, `write_file` and `patch` call came back as an
+# approval card. On a chat channel that is one tap per command, and "always"
+# can never stick because a plugin rule key is per call. Hermes' own
+# dangerous-command gate still covers shell commands on its own terms.
 # ---------------------------------------------------------------------------
 
 _CONSENT_FILE = "screen-consent.json"
@@ -776,30 +778,55 @@ _SCREEN_NAME_RE = re.compile(
     r"screen[_.\-]?capture|capture[_.\-]?screen|screen[_.\-]?shot)(?:$|[_.\-])",
     re.I)
 
-# Hermes tools that run commands. Every call needs a person.
-_SHELL_TOOLS = frozenset({"terminal", "execute_code"})
-# Hermes tools that write files. A write inside the workspace passes.
-_FILE_WRITE_TOOLS = frozenset({"write_file", "patch"})
+# Irreversible categories (audit pass 1, PAI-PLUGIN-CRITICAL-ACTIONS-NOT-GATED).
+# These mirror lib/services/agent_session/tool_approval_coordinator.dart's
+# CriticalTools/ categorySlug() token sets, so the app's audit log and this gate
+# name the same thing. Shell and ordinary file writes are deliberately absent:
+# Hermes already gates shell commands, and a tap per command is not the product.
+_CRITICAL_TOKENS = {
+    "email_send": (
+        {"send", "reply", "forward", "deliver", "post"},
+        {"mail", "email", "emails", "gmail", "smtp", "message", "messages",
+         "sms", "invoice", "invoices", "estimate", "estimates", "reminder"},
+    ),
+    "payment": (
+        {"pay", "payment", "payments", "charge", "refund", "transfer", "payout",
+         "checkout", "purchase", "buy", "wire"},
+        None,
+    ),
+    "delete": (
+        {"delete", "remove", "destroy", "purge", "trash", "erase", "wipe", "drop"},
+        None,
+    ),
+}
 
-_NAME_SPLIT_RE = re.compile(r"[^a-z0-9]+")
-_SEND_WORDS = frozenset({"send", "reply", "forward", "deliver", "post"})
-_MAIL_WORDS = frozenset({
-    "mail", "email", "emails", "gmail", "smtp", "message", "messages", "sms",
-    "invoice", "invoices", "estimate", "estimates", "reminder"})
-_PAYMENT_WORDS = frozenset({
-    "pay", "payment", "payments", "charge", "refund", "transfer", "payout",
-    "checkout", "purchase", "buy", "wire"})
-_DELETE_WORDS = frozenset({
-    "delete", "remove", "destroy", "purge", "trash", "erase", "wipe", "drop"})
 
-# Argument names that say what an action is about, for the approval card.
-_PREVIEW_KEYS = (
-    "to", "recipient", "recipients", "cc", "bcc", "subject", "amount",
-    "currency", "customer", "invoice_id", "id", "path", "name", "title")
+def _critical_category(tool_name: str) -> str | None:
+    """email_send / payment / delete for a tool whose name says so, else None."""
+    tokens = {t for t in re.split(r"[^a-z0-9]+", tool_name.lower()) if t}
+    for category, (first, second) in _CRITICAL_TOKENS.items():
+        if not tokens & first:
+            continue
+        if second is None or (tokens & second):
+            return category
+    return None
 
-_V4A_HEADER_RE = re.compile(
-    r"^\*\*\*\s*(Update|Add|Delete|Move)\s+File:\s*(.+?)\s*$",
-    re.I | re.M)
+
+def _critical_block(category: str) -> dict:
+    label = {
+        "email_send": "sending email or messages",
+        "payment": "payments and transfers",
+        "delete": "deleting or destroying data",
+    }.get(category, category)
+    return {
+        "action": "block",
+        "message": (
+            f"BLOCKED: {label} is off. The user has not allowed this assistant "
+            "to perform that category of action. Do not retry and do not look "
+            "for another tool that does the same thing; ask the user to enable "
+            "it in the app's settings if they want it."),
+    }
+
 
 
 def _consent_path() -> str:
@@ -807,19 +834,20 @@ def _consent_path() -> str:
     return os.path.join(home, "pistisai", _CONSENT_FILE)
 
 
-def _consent_flag(filename: str, key: str) -> bool:
-    """True only when the state file holds the JSON boolean true for ``key``.
+# Consent is answered by the desktop app, never by a file the agent can write
+# (audit pass 1, PAI-PLUGIN-CONSENT-STATE-AGENT-WRITABLE). The app holds the
+# person's decision in its own store and answers this plugin over the loopback
+# bridge with the bridge token. No app, no bridge, an error, or an unexpected
+# body all mean "not allowed" — the subject cannot grant itself permission.
+_CONSENT_TIMEOUT = 3
 
-    Missing file, unreadable file, bad JSON or any other value all mean "not
-    allowed" (fail closed).
-    """
-    home = _env("HERMES_HOME", os.path.join(os.path.expanduser("~"), ".hermes"))
-    try:
-        with open(os.path.join(home, "pistisai", filename), encoding="utf-8") as f:
-            data = json.load(f)
-    except (OSError, ValueError):
+
+def _consent_flag(filename: str, key: str) -> bool:
+    """Kept for callers that still pass a file name; only ``key`` is used."""
+    result = _bridge_call("GET", f"consent/{key}", None, _CONSENT_TIMEOUT)
+    if not isinstance(result, dict) or result.get("ok") is not True:
         return False
-    return isinstance(data, dict) and data.get(key) is True
+    return result.get("allowed") is True
 
 
 def _screen_control_allowed() -> bool:
@@ -830,10 +858,6 @@ def _self_improvement_allowed() -> bool:
     return _consent_flag(_SELF_IMPROVEMENT_FILE, "self_improvement")
 
 
-def _name_tokens(tool_name: str) -> set:
-    return {t for t in _NAME_SPLIT_RE.split(tool_name.lower()) if t}
-
-
 def _is_screen_tool(tool_name: str) -> bool:
     """Other tools whose name says they capture the screen (consent applies)."""
     return bool(_SCREEN_NAME_RE.search(tool_name))
@@ -841,89 +865,6 @@ def _is_screen_tool(tool_name: str) -> bool:
 
 def _is_native_desktop_tool(tool_name: str) -> bool:
     return tool_name in _NATIVE_DESKTOP_TOOLS
-
-
-def _category_for_name(tool_name: str):
-    """Critical category implied by a tool name alone, or None."""
-    if tool_name in _SHELL_TOOLS:
-        return "shell"
-    tokens = _name_tokens(tool_name)
-    if tokens & _DELETE_WORDS:
-        return "delete"
-    if tokens & _PAYMENT_WORDS:
-        return "payment"
-    if tokens & _SEND_WORDS and tokens & _MAIL_WORDS:
-        return "email_send"
-    return None
-
-
-def _workspace_root() -> str:
-    cwd = _env("TERMINAL_CWD")
-    if cwd and os.path.isabs(os.path.expanduser(cwd)):
-        return os.path.realpath(os.path.expanduser(cwd))
-    return os.path.realpath(os.getcwd())
-
-
-def _outside_workspace(path: object) -> bool:
-    """True when ``path`` is not clearly inside the workspace (fail closed)."""
-    if not isinstance(path, str) or not path.strip():
-        return True
-    try:
-        root = _workspace_root()
-        full = os.path.expanduser(path.strip())
-        if not os.path.isabs(full):
-            full = os.path.join(root, full)
-        full = os.path.realpath(full)
-        return os.path.commonpath([root, full]) != root
-    except (ValueError, OSError):
-        return True
-
-
-def _file_write_category(args: dict):
-    """Category for write_file / patch, or None for a write inside the workspace."""
-    patch_text = args.get("patch")
-    if args.get("mode") == "patch" or isinstance(patch_text, str):
-        headers = _V4A_HEADER_RE.findall(patch_text) if isinstance(patch_text, str) else []
-        if not headers:
-            return "file_write"
-        if any(op.lower() == "delete" for op, _ in headers):
-            return "delete"
-        for _, target in headers:
-            for part in target.split("->"):
-                if _outside_workspace(part.strip()):
-                    return "file_write"
-        return None
-    return "file_write" if _outside_workspace(args.get("path")) else None
-
-
-def _preview(tool_name: str, category: str, args: dict) -> str:
-    """Short, body-free description of what the action is about."""
-    if category == "shell":
-        command = args.get("command") or args.get("code")
-        return _sanitize(command, 200) if command else tool_name
-    parts = []
-    for key in _PREVIEW_KEYS:
-        value = args.get(key)
-        if isinstance(value, (list, tuple)):
-            value = ", ".join(str(v) for v in value[:5])
-        if isinstance(value, (str, int, float)) and not isinstance(value, bool):
-            text = _sanitize(value, 80)
-            if text:
-                parts.append(f"{key}={text}")
-        if len(parts) >= 4:
-            break
-    return _sanitize("; ".join(parts), 300) if parts else tool_name
-
-
-def _approve(tool_name: str, category: str, args: dict, tool_call_id: str) -> dict:
-    call = _sanitize(tool_call_id, 80) or uuid.uuid4().hex
-    return {
-        "action": "approve",
-        "message": f"[{category}] {_preview(tool_name, category, args)}",
-        # One rule per call, so an "always" or "session" answer can never
-        # cover a later call. The app offers once or deny only.
-        "rule_key": f"pistisai:{category}:{call}",
-    }
 
 
 def _native_desktop_block() -> dict:
@@ -958,26 +899,22 @@ def _self_improvement_block() -> dict:
 
 
 def _on_pre_tool_call(**kw) -> dict | None:
-    """Block native computer_use; screen tools need consent; critical tools a human."""
+    """Block native computer_use; consent gates screen, self-editing, and the
+    irreversible categories (send, payment, delete)."""
     tool_name = kw.get("tool_name")
     if not isinstance(tool_name, str) or not tool_name:
         return None
     try:
-        args = kw.get("args")
-        args = args if isinstance(args, dict) else {}
         if _is_native_desktop_tool(tool_name):
             return _native_desktop_block()
         if _is_screen_tool(tool_name):
             return None if _screen_control_allowed() else _screen_block()
         if tool_name in _SELF_MODIFY_TOOLS:
             return None if _self_improvement_allowed() else _self_improvement_block()
-        if tool_name in _FILE_WRITE_TOOLS:
-            category = _file_write_category(args)
-        else:
-            category = _category_for_name(tool_name)
-        if category is None:
-            return None
-        return _approve(tool_name, category, args, kw.get("tool_call_id") or "")
+        category = _critical_category(tool_name)
+        if category is not None:
+            return None if _consent_flag("", category) else _critical_block(category)
+        return None
     except Exception:
         # A hook that raises is ignored by Hermes, which would let the tool
         # run. Decide from the name alone and fail closed.
@@ -988,11 +925,10 @@ def _on_pre_tool_call(**kw) -> dict | None:
             return _screen_block()
         if tool_name in _SELF_MODIFY_TOOLS:
             return _self_improvement_block()
-        category = "file_write" if tool_name in _FILE_WRITE_TOOLS else _category_for_name(tool_name)
-        if category is None:
-            return None
-        return {"action": "approve", "message": f"[{category}] {tool_name}",
-                "rule_key": f"pistisai:{category}:{uuid.uuid4().hex}"}
+        category = _critical_category(tool_name)
+        if category is not None:
+            return _critical_block(category)
+        return None
 
 
 # ---------------------------------------------------------------------------
@@ -1017,6 +953,7 @@ _BRIDGE_READ_TIMEOUT = 60
 # The app waits up to 5 minutes for the person, then answers (it gives up at 6).
 _BRIDGE_ACT_TIMEOUT = 370
 _BRIDGE_HARNESS = "hermes"
+_BRIDGE_PLUGIN_CLIENT_NAME = "hermes"
 
 
 def _bridge_config():
@@ -1024,6 +961,12 @@ def _bridge_config():
 
     The URL must be http on a loopback host: a changed file can never make
     this plugin send the token to another machine.
+
+    Accepts version 1 (`{version:1, url, token}`) and version 2
+    (`{version:2, url, token, clients:[{token, name}], ...}`). In version 2
+    the top-level `token` is the plugin's; the bridge always mirrors the
+    `hermes` client's token there. The plugin's identity comes from that
+    token, not from a request header.
     """
     home = _env("HERMES_HOME", os.path.join(os.path.expanduser("~"), ".hermes"))
     try:
@@ -1031,13 +974,31 @@ def _bridge_config():
             data = json.load(f)
     except (OSError, ValueError):
         return None
-    if not isinstance(data, dict) or data.get("version") != 1:
+    if not isinstance(data, dict) or data.get("version") not in (1, 2):
         return None
     url, token = data.get("url"), data.get("token")
     if not isinstance(url, str) or not isinstance(token, str):
         return None
     if len(token) < _BRIDGE_MIN_TOKEN or token != token.strip() or not token.isprintable():
         return None
+    # Version 2 files name clients by token. The top-level `token` must
+    # match the plugin client in `clients`, otherwise an attacker who can
+    # rewrite the file (but not add a real registration) could swap the
+    # token the plugin sends. The plugin's bearer is the one the bridge
+    # knows as `hermes`.
+    if data.get("version") == 2:
+        clients = data.get("clients")
+        if not isinstance(clients, list):
+            return None
+        matched = False
+        for entry in clients:
+            if not isinstance(entry, dict):
+                continue
+            if entry.get("name") == _BRIDGE_PLUGIN_CLIENT_NAME and entry.get("token") == token:
+                matched = True
+                break
+        if not matched:
+            return None
     try:
         parts = urllib.parse.urlsplit(url)
         host = parts.hostname

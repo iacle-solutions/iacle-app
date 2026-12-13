@@ -1,0 +1,123 @@
+name: "🖥️ Visual Regression (device-level)"
+
+# Device-level counterpart to `.github/workflows/visual-regression.yml`.
+#
+# Same two screens as the widget leg (the first-launch wizard at 1280x692),
+# but rendered on the real Linux desktop embedder (`flutter test -d linux`
+# under xvfb) instead of the headless widget surface. The app sets no
+# `fontFamily` and relies on the platform default font, so the embedder
+# resolves fonts through fontconfig — different glyphs from the headless
+# widget leg, which is exactly what this leg exists to cover.
+#
+# **These goldens are captured on this runner, not on a developer machine.**
+# A golden produced anywhere else disagrees with this environment by a few
+# percent of pixels across every line of text while the layout is identical
+# (measured: 6.47%, 57276px, row-profile correlation 0.998). If the render
+# legitimately changes, replace the PNGs with the `failures/*_testImage.png`
+# that this job uploads — that file *is* this environment's render.
+#
+# Triggers: nightly canary (schedule, 03:05 UTC) and the release tag
+# (push: tags: v*). workflow_dispatch remains for ad-hoc runs. There is no
+# `pull_request` trigger: this is a Tier B gate, and heavy checks gate the
+# release rather than every PR (owner decision, 2026-12-04). The release
+# process must verify this workflow (plus the two other Tier B workflows) is
+# green on the tag's commit before declaring the release — see
+# docs/development/release/RELEASE_WORKFLOW.md and scripts/release/verify_tier_b.sh.
+#
+# A failure here fails the job. It used to be `continue-on-error: true`, which
+# meant the workflow reported success for months while every run's test step
+# was red — a gate that could never fail is not a gate.
+
+on:
+  schedule:
+    - cron: "5 3 * * *"
+  workflow_dispatch:
+    inputs:
+      update_goldens:
+        description: "Regenerate the committed goldens from this runner's render"
+        type: boolean
+        default: false
+  push:
+    tags:
+      - "v*"
+
+concurrency:
+  group: visual-regression-device-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  visual-regression-device:
+    name: "Device-level visual test (Linux, xvfb)"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          submodules: recursive
+
+      - name: Ensure cnativeapi native sources
+        shell: bash
+        run: bash scripts/ci/ensure_cnativeapi_sources.sh
+
+      - name: Install Linux dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq \
+            clang cmake ninja-build pkg-config xvfb \
+            libgtk-3-dev liblzma-dev libstdc++-12-dev \
+            libayatana-appindicator3-dev libsecret-1-dev \
+            libcurl4-openssl-dev libnotify-dev libjsoncpp-dev \
+            libsqlite3-dev libgstreamer1.0-dev \
+            libgstreamer-plugins-base1.0-dev \
+            fonts-dejavu-core fonts-liberation fonts-noto-core
+
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2  # v2
+        with:
+          flutter-version-file: pubspec.yaml
+          channel: "stable"
+          cache: true
+
+      - name: Prepare
+        run: |
+          flutter pub get
+          bash tool/brand.sh pistisai
+
+      # A transient egress error while the sqlite3 build hook downloads its
+      # prebuilt SQLite library fails the job, and the hook does not retry
+      # (#1303). Restore the verified download instead of fetching it again.
+      - uses: ./.github/actions/sqlite3-prebuilt-cache
+
+      # Device-level: real desktop embedder under a virtual display, committed
+      # goldens compared via the LocalFileComparator the runner injects. This
+      # step can take a while on a cold cache (first-time Linux desktop build
+      # + sentry-native from source); budget for it, do not panic if it does.
+      - name: Device-level visual test under xvfb
+        env:
+          # workflow_dispatch input; empty on schedule/tag runs.
+          UPDATE_GOLDENS: ${{ inputs.update_goldens }}
+        run: |
+          args=()
+          if [ "$UPDATE_GOLDENS" = "true" ]; then
+            args+=(--update-goldens)
+          fi
+          xvfb-run -a flutter test integration_test/visual/wizard_visual_test.dart \
+            -d linux \
+            --dart-define=BRAND=pistisai \
+            "${args[@]}"
+
+      # Always archive the visual evidence: committed goldens, the actual
+      # renders, and flutter's failures/ diff images. Whether the test step
+      # passed or failed, the artifact lands.
+      - name: Upload goldens and diffs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
+        with:
+          name: visual-regression-device-artifacts
+          if-no-files-found: ignore
+          path: |
+            integration_test/visual/goldens/
+            integration_test/visual/failures/
+            integration_test/goldens/actual/

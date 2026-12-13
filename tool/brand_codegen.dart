@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:pistisai/brand/brand_licence.dart';
+import 'package:pistisai/brand/brand_locale_rules.dart';
 import 'package:pistisai/brand/brand_yaml.dart';
 
 import 'brand_emit.dart';
@@ -59,7 +60,9 @@ Future<void> main(List<String> args) async {
       requestedBrand: id,
     );
     if (!result.isActive) {
-      stderr.writeln('Licence rejected for brand "$id": ${result.displayStatus}');
+      stderr.writeln(
+        'Licence rejected for brand "$id": ${result.displayStatus}',
+      );
       if (result.detail != null) {
         stderr.writeln('  ${result.detail}');
       }
@@ -68,7 +71,27 @@ Future<void> main(List<String> args) async {
     stdout.writeln('Licence accepted: ${result.displayStatus}');
   }
 
+  // Warn — not fail — when a locked non-English brand ships the upstream
+  // English legal pages. The legal text on the public web surface is in the
+  // wrong language and silence is what made the gap invisible.
+  for (final message in checkLegalBodyWarnings(brand)) {
+    stderr.writeln('warning: $message');
+  }
+
   writeBrand(root, brand);
+
+  // The legal templates are English prose. A brand that locks another locale
+  // still publishes them in English; say so at bake time instead of letting the
+  // build ship a French interface with English privacy and terms.
+  final legalWarning = legalLocaleWarning(
+    brandId: brand.id,
+    defaultLocale: brand.defaultLocale,
+    lockLocale: brand.lockLocale,
+  );
+  if (legalWarning != null) {
+    stderr.writeln('Warning: $legalWarning');
+  }
+
   stdout.writeln('Baked brand ${brand.id} (${brand.productName}).');
   stdout.writeln(
     'Build with: flutter build <target> --dart-define=BRAND=${brand.id}',

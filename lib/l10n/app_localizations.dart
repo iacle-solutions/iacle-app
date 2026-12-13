@@ -2741,7 +2741,7 @@ abstract class AppLocalizations {
   /// No description provided for @instancesHermesTitle.
   ///
   /// In en, this message translates to:
-  /// **'🦞 Hermes Agent'**
+  /// **'Hermes Agent'**
   String get instancesHermesTitle;
 
   /// No description provided for @instancesHermesActive.
@@ -4964,6 +4964,24 @@ abstract class AppLocalizations {
   /// **'auto'**
   String get debugAuto;
 
+  /// No description provided for @debugSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Debug Settings'**
+  String get debugSettings;
+
+  /// No description provided for @debugExportLogs.
+  ///
+  /// In en, this message translates to:
+  /// **'Export Logs'**
+  String get debugExportLogs;
+
+  /// No description provided for @debugExportLogsDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Export application logs and diagnostics for troubleshooting'**
+  String get debugExportLogsDescription;
+
   /// No description provided for @wizardStepOf.
   ///
   /// In en, this message translates to:
@@ -6842,6 +6860,30 @@ abstract class AppLocalizations {
   /// **'Stopped'**
   String get chatReplyStopped;
 
+  /// Label in the assistant bubble while the agent is thinking and no tool is running.
+  ///
+  /// In en, this message translates to:
+  /// **'Thinking…'**
+  String get chatThinking;
+
+  /// Summary line in an assistant bubble when one or more tool calls finished; collapsed view that expands on tap.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 tool call} other{{count} tool calls}}'**
+  String toolCallsCount(int count);
+
+  /// Summary line in an assistant bubble while a tool call is still running; shown instead of the count.
+  ///
+  /// In en, this message translates to:
+  /// **'Running {tool}…'**
+  String toolCallsRunning(String tool);
+
+  /// Failure marker appended to the tool calls summary when one or more calls errored; rendered in the danger colour.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{(1 failed)} other{({count} failed)}}'**
+  String toolCallsFailures(int count);
+
   /// No description provided for @sessionsTabAgents.
   ///
   /// In en, this message translates to:
@@ -7376,83 +7418,65 @@ abstract class AppLocalizations {
   /// **'Email triage'**
   String get emailTriageTitle;
 
-  /// No description provided for @emailTriageUnavailable.
+  /// No description provided for @emailTriageIntro.
   ///
   /// In en, this message translates to:
-  /// **'Email triage does not run yet. Connecting a mailbox only lets {product} read it when asked; no email is read or classified until triage is switched on in a later update.'**
-  String emailTriageUnavailable(String product);
+  /// **'Sort the latest messages of your connected mailbox into urgent, routine or spam when you ask. {product} only reads them: your mailbox is not changed and nothing is sent. Messages are classified on this computer, and the results stay here.'**
+  String emailTriageIntro(String product);
 
-  /// No description provided for @emailTriageSlackToggle.
+  /// No description provided for @emailTriageRunButton.
   ///
   /// In en, this message translates to:
-  /// **'Post triage results to Slack'**
-  String get emailTriageSlackToggle;
+  /// **'Triage inbox now'**
+  String get emailTriageRunButton;
 
-  /// No description provided for @emailTriageSlackOffHint.
+  /// No description provided for @emailTriageRunning.
   ///
   /// In en, this message translates to:
-  /// **'Off by default. While off, nothing is sent to Slack.'**
-  String get emailTriageSlackOffHint;
+  /// **'Triaging...'**
+  String get emailTriageRunning;
 
-  /// No description provided for @emailTriageSlackNeedsWebhook.
+  /// No description provided for @emailTriageReasonDesktopOnly.
   ///
   /// In en, this message translates to:
-  /// **'Save a Slack webhook URL below to turn this on.'**
-  String get emailTriageSlackNeedsWebhook;
+  /// **'Triage is available in the desktop app only.'**
+  String get emailTriageReasonDesktopOnly;
 
-  /// No description provided for @emailTriageSlackExplain.
+  /// No description provided for @emailTriageReasonNotConnected.
   ///
   /// In en, this message translates to:
-  /// **'When on, each triage decision is posted to your Slack channel through the incoming webhook you save below, at hooks.slack.com. The post has the category, how it was decided and a short reference. It never has the subject, sender or body.'**
-  String get emailTriageSlackExplain;
+  /// **'Connect an IMAP mailbox above to triage it.'**
+  String get emailTriageReasonNotConnected;
 
-  /// No description provided for @emailTriageWebhookLabel.
+  /// No description provided for @emailTriageReasonNoReadAccess.
   ///
   /// In en, this message translates to:
-  /// **'Slack incoming webhook URL'**
-  String get emailTriageWebhookLabel;
+  /// **'This mailbox is not allowed to be read right now. Disconnect it and connect it again.'**
+  String get emailTriageReasonNoReadAccess;
 
-  /// No description provided for @emailTriageWebhookSave.
+  /// No description provided for @emailTriageDone.
   ///
   /// In en, this message translates to:
-  /// **'Save webhook'**
-  String get emailTriageWebhookSave;
+  /// **'{count, plural, =0{No messages were found in the mailbox.} =1{Triaged 1 message.} other{Triaged {count} messages.}}'**
+  String emailTriageDone(int count);
 
-  /// No description provided for @emailTriageWebhookRemove.
+  /// No description provided for @emailTriageStopped.
   ///
   /// In en, this message translates to:
-  /// **'Remove webhook'**
-  String get emailTriageWebhookRemove;
+  /// **'Triage stopped because the mailbox was disconnected or can no longer be read. Messages triaged before that: {count}.'**
+  String emailTriageStopped(int count);
 
-  /// No description provided for @emailTriageWebhookSaved.
+  /// No description provided for @emailTriageAuditFailed.
   ///
   /// In en, this message translates to:
-  /// **'Webhook saved on this device.'**
-  String get emailTriageWebhookSaved;
+  /// **'Triage stopped because a decision could not be recorded in the audit journal on this device.'**
+  String get emailTriageAuditFailed;
 
-  /// No description provided for @emailTriageWebhookRemoved.
+  /// No description provided for @emailTriageListFailed.
   ///
   /// In en, this message translates to:
-  /// **'Webhook removed. Posting to Slack is off.'**
-  String get emailTriageWebhookRemoved;
-
-  /// No description provided for @emailTriageWebhookInvalid.
-  ///
-  /// In en, this message translates to:
-  /// **'Only https://hooks.slack.com/services/... addresses are accepted.'**
-  String get emailTriageWebhookInvalid;
-
-  /// No description provided for @emailTriageSaveFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Could not save to secure storage on this device. The change was not saved.'**
-  String get emailTriageSaveFailed;
-
-  /// No description provided for @emailTriagePreviewTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Preview of a Slack post'**
-  String get emailTriagePreviewTitle;
+  /// **'Triage could not read the mailbox. Check the connection and try again.'**
+  String get emailTriageListFailed;
 
   /// No description provided for @emailTriageCategoryUrgent.
   ///
@@ -7484,11 +7508,101 @@ abstract class AppLocalizations {
   /// **'local model'**
   String get emailTriageSourceModel;
 
-  /// No description provided for @emailTriageSlackText.
+  /// No description provided for @emailTriageDecidedBy.
   ///
   /// In en, this message translates to:
-  /// **'Email triage: {category} (decided by {source}). Ref {ref}.'**
-  String emailTriageSlackText(String category, String source, String ref);
+  /// **'Decided by {source}'**
+  String emailTriageDecidedBy(String source);
+
+  /// No description provided for @emailTriageNoSubject.
+  ///
+  /// In en, this message translates to:
+  /// **'(no subject)'**
+  String get emailTriageNoSubject;
+
+  /// No description provided for @emailTriageLocalNote.
+  ///
+  /// In en, this message translates to:
+  /// **'These results and any drafts stay on this device and are lost when the app closes. The audit journal keeps only the category, how it was decided and a reference, never the subject, sender or text.'**
+  String get emailTriageLocalNote;
+
+  /// No description provided for @emailTriageDraftButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Create draft reply'**
+  String get emailTriageDraftButton;
+
+  /// No description provided for @emailTriageDraftsOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Drafts are off for this mailbox, so no draft reply can be created. Turn on drafts in the mailbox settings above.'**
+  String get emailTriageDraftsOff;
+
+  /// No description provided for @emailTriageNoReplyAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'This message has no reply address, so no draft can be created.'**
+  String get emailTriageNoReplyAddress;
+
+  /// No description provided for @emailTriageDraftTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Draft reply'**
+  String get emailTriageDraftTitle;
+
+  /// No description provided for @emailTriageDraftTo.
+  ///
+  /// In en, this message translates to:
+  /// **'To: {to}'**
+  String emailTriageDraftTo(String to);
+
+  /// No description provided for @emailTriageDraftSubject.
+  ///
+  /// In en, this message translates to:
+  /// **'Subject: {subject}'**
+  String emailTriageDraftSubject(String subject);
+
+  /// No description provided for @emailTriageDraftBodyLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Your reply'**
+  String get emailTriageDraftBodyLabel;
+
+  /// No description provided for @emailTriageDraftNotSent.
+  ///
+  /// In en, this message translates to:
+  /// **'The draft stays inside {product}. It is not sent and not saved in your mailbox. You send it yourself.'**
+  String emailTriageDraftNotSent(String product);
+
+  /// No description provided for @emailTriageDraftSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save draft'**
+  String get emailTriageDraftSave;
+
+  /// No description provided for @emailTriageDraftCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get emailTriageDraftCancel;
+
+  /// No description provided for @emailTriageDraftSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Draft saved in the app. Nothing was sent.'**
+  String get emailTriageDraftSaved;
+
+  /// No description provided for @emailTriageDraftInApp.
+  ///
+  /// In en, this message translates to:
+  /// **'Draft saved in the app (not sent).'**
+  String get emailTriageDraftInApp;
+
+  /// No description provided for @emailTriageDraftFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The draft could not be saved.'**
+  String get emailTriageDraftFailed;
 
   /// No description provided for @accountDeletionTitle.
   ///
@@ -9103,6 +9217,12 @@ abstract class AppLocalizations {
   /// **'[{n}] {file}, characters {start}-{end}'**
   String knowledgeSourceLine(int n, String file, int start, int end);
 
+  /// Citation line for a passage that comes from a paginated source (a PDF); replaces the character-range form.
+  ///
+  /// In en, this message translates to:
+  /// **'[{n}] {file}, p. {page}'**
+  String knowledgeSourceLineWithPage(int n, String file, int page);
+
   /// No description provided for @knowledgeSourceCited.
   ///
   /// In en, this message translates to:
@@ -9376,8 +9496,512 @@ abstract class AppLocalizations {
   /// No description provided for @imapAlreadyConnected.
   ///
   /// In en, this message translates to:
-  /// **'A mailbox is already connected. Disconnect it first.'**
+  /// **'This mailbox is already connected.'**
   String get imapAlreadyConnected;
+
+  /// No description provided for @imapLimitReached.
+  ///
+  /// In en, this message translates to:
+  /// **'You can connect up to {limit} mailboxes. Disconnect one to add another.'**
+  String imapLimitReached(int limit);
+
+  /// No description provided for @imapAddAnother.
+  ///
+  /// In en, this message translates to:
+  /// **'Add another mailbox'**
+  String get imapAddAnother;
+
+  /// No description provided for @adminMachineTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'This machine'**
+  String get adminMachineTitle;
+
+  /// No description provided for @adminMachineLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Label'**
+  String get adminMachineLabel;
+
+  /// No description provided for @adminMachineLabelNotSet.
+  ///
+  /// In en, this message translates to:
+  /// **'Not set'**
+  String get adminMachineLabelNotSet;
+
+  /// No description provided for @adminMachineEditLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit label'**
+  String get adminMachineEditLabel;
+
+  /// No description provided for @adminMachineLabelHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A short name, for example Front desk'**
+  String get adminMachineLabelHint;
+
+  /// No description provided for @adminMachineSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get adminMachineSave;
+
+  /// No description provided for @adminMachineCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get adminMachineCancel;
+
+  /// No description provided for @adminMachineErrorAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Use a plain name. Network addresses are not allowed.'**
+  String get adminMachineErrorAddress;
+
+  /// No description provided for @adminMachineErrorEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a name.'**
+  String get adminMachineErrorEmpty;
+
+  /// No description provided for @adminMachineErrorTooLong.
+  ///
+  /// In en, this message translates to:
+  /// **'Use 40 characters or fewer.'**
+  String get adminMachineErrorTooLong;
+
+  /// No description provided for @adminMachineRole.
+  ///
+  /// In en, this message translates to:
+  /// **'Role'**
+  String get adminMachineRole;
+
+  /// No description provided for @adminMachineRoleHub.
+  ///
+  /// In en, this message translates to:
+  /// **'Hub'**
+  String get adminMachineRoleHub;
+
+  /// No description provided for @adminMachineHealth.
+  ///
+  /// In en, this message translates to:
+  /// **'Health'**
+  String get adminMachineHealth;
+
+  /// No description provided for @adminMachineHealthRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Local router running'**
+  String get adminMachineHealthRunning;
+
+  /// No description provided for @adminMachineHealthStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'Local router not running'**
+  String get adminMachineHealthStopped;
+
+  /// No description provided for @adminMachineNotAvailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Not available in this version'**
+  String get adminMachineNotAvailable;
+
+  /// No description provided for @adminMachineNote.
+  ///
+  /// In en, this message translates to:
+  /// **'The label stays on this device. Network addresses are never shown.'**
+  String get adminMachineNote;
+
+  /// No description provided for @hermesInstallTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Install Hermes'**
+  String get hermesInstallTitle;
+
+  /// No description provided for @hermesInstallIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'{product} works with Hermes, the agent that runs on this computer. {product} was tested with Hermes {version}. A newer Hermes works too. Installing downloads Hermes from its GitHub release, and only after you click Install.'**
+  String hermesInstallIntro(String product, String version);
+
+  /// No description provided for @hermesInstallChecking.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking this computer for Hermes…'**
+  String get hermesInstallChecking;
+
+  /// No description provided for @hermesInstallUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Installing Hermes is available in the desktop app only.'**
+  String get hermesInstallUnsupported;
+
+  /// No description provided for @hermesInstallAbsent.
+  ///
+  /// In en, this message translates to:
+  /// **'Hermes is not installed on this computer.'**
+  String get hermesInstallAbsent;
+
+  /// No description provided for @hermesInstallMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Hermes {version} is installed. This is the version {product} was tested with.'**
+  String hermesInstallMatch(String version, String product);
+
+  /// No description provided for @hermesInstallOlder.
+  ///
+  /// In en, this message translates to:
+  /// **'Hermes {installed} is installed. {product} was tested with {version}. You can update to that version.'**
+  String hermesInstallOlder(String installed, String product, String version);
+
+  /// No description provided for @hermesInstallNewer.
+  ///
+  /// In en, this message translates to:
+  /// **'Hermes {installed} is installed. {product} was tested with {version}, and newer versions work too. Nothing to install.'**
+  String hermesInstallNewer(String installed, String product, String version);
+
+  /// No description provided for @hermesInstallUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'A Hermes launcher was found, but its version could not be read. You can install the supported version {version}.'**
+  String hermesInstallUnknown(String version);
+
+  /// No description provided for @hermesInstallButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Install Hermes {version}'**
+  String hermesInstallButton(String version);
+
+  /// No description provided for @hermesInstallProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Installing Hermes. This can take several minutes. You can cancel at any time.'**
+  String get hermesInstallProgress;
+
+  /// No description provided for @hermesStepClone.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloaded Hermes'**
+  String get hermesStepClone;
+
+  /// No description provided for @hermesStepSetup.
+  ///
+  /// In en, this message translates to:
+  /// **'Installed dependencies'**
+  String get hermesStepSetup;
+
+  /// No description provided for @hermesStepVerifyVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Installed version checked'**
+  String get hermesStepVerifyVersion;
+
+  /// No description provided for @hermesStepStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Hermes started'**
+  String get hermesStepStart;
+
+  /// No description provided for @hermesStepHealth.
+  ///
+  /// In en, this message translates to:
+  /// **'Health check on this computer'**
+  String get hermesStepHealth;
+
+  /// No description provided for @hermesReportInstalled.
+  ///
+  /// In en, this message translates to:
+  /// **'Installed: Hermes {version}'**
+  String hermesReportInstalled(String version);
+
+  /// No description provided for @hermesReportModelNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Model: none loaded. Choosing a model is a separate step that is not part of this install.'**
+  String get hermesReportModelNone;
+
+  /// No description provided for @hermesReportModels.
+  ///
+  /// In en, this message translates to:
+  /// **'Model: {models}'**
+  String hermesReportModels(String models);
+
+  /// No description provided for @hermesReportReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready. Hermes {version} is running on this computer and answers health checks.'**
+  String hermesReportReady(String version);
+
+  /// No description provided for @hermesReportNotReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Not ready.'**
+  String get hermesReportNotReady;
+
+  /// No description provided for @hermesFailUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Installing Hermes is available in the desktop app only.'**
+  String get hermesFailUnsupported;
+
+  /// No description provided for @hermesFailClone.
+  ///
+  /// In en, this message translates to:
+  /// **'Hermes could not be downloaded from GitHub. Check your internet connection, then try again.'**
+  String get hermesFailClone;
+
+  /// No description provided for @hermesFailSetup.
+  ///
+  /// In en, this message translates to:
+  /// **'Hermes dependencies could not be installed.'**
+  String get hermesFailSetup;
+
+  /// No description provided for @hermesFailVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Hermes is not the supported version {version}.'**
+  String hermesFailVersion(String version);
+
+  /// No description provided for @hermesFailStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Hermes could not be started.'**
+  String get hermesFailStart;
+
+  /// No description provided for @hermesFailHealth.
+  ///
+  /// In en, this message translates to:
+  /// **'Hermes was installed but did not answer its health check in time.'**
+  String get hermesFailHealth;
+
+  /// No description provided for @hermesFailCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Install cancelled. Nothing further was changed.'**
+  String get hermesFailCancelled;
+
+  /// No description provided for @hermesFailBudget.
+  ///
+  /// In en, this message translates to:
+  /// **'The install took longer than the allowed time and was stopped.'**
+  String get hermesFailBudget;
+
+  /// No description provided for @emailTriageAccountLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Mailbox'**
+  String get emailTriageAccountLabel;
+
+  /// No description provided for @emailTriageAccountAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All mailboxes'**
+  String get emailTriageAccountAll;
+
+  /// No description provided for @emailTriageDraftMailbox.
+  ///
+  /// In en, this message translates to:
+  /// **'Mailbox: {alias}'**
+  String emailTriageDraftMailbox(String alias);
+
+  /// Error message shown when the app fails to initialize.
+  ///
+  /// In en, this message translates to:
+  /// **'Initialization Error'**
+  String get commonInitializationError;
+
+  /// No description provided for @commonErrorMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Error: {error}'**
+  String commonErrorMessage(String error);
+
+  /// No description provided for @egressLedgerTileTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Network activity log'**
+  String get egressLedgerTileTitle;
+
+  /// No description provided for @egressLedgerTileSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'See which hosts this app contacted or refused to contact.'**
+  String get egressLedgerTileSubtitle;
+
+  /// No description provided for @egressLedgerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Network activity log'**
+  String get egressLedgerTitle;
+
+  /// No description provided for @egressLedgerLocalNote.
+  ///
+  /// In en, this message translates to:
+  /// **'This list is stored only on this device and is never sent anywhere or exported. Each entry holds the host name, the reason and the time, nothing else. Only the most recent entries are kept.'**
+  String get egressLedgerLocalNote;
+
+  /// No description provided for @egressLedgerRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get egressLedgerRefresh;
+
+  /// No description provided for @egressLedgerFilterAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get egressLedgerFilterAll;
+
+  /// No description provided for @egressLedgerFilterAllowed.
+  ///
+  /// In en, this message translates to:
+  /// **'Allowed'**
+  String get egressLedgerFilterAllowed;
+
+  /// No description provided for @egressLedgerFilterBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Blocked'**
+  String get egressLedgerFilterBlocked;
+
+  /// No description provided for @egressLedgerAllowed.
+  ///
+  /// In en, this message translates to:
+  /// **'Allowed'**
+  String get egressLedgerAllowed;
+
+  /// No description provided for @egressLedgerBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Blocked'**
+  String get egressLedgerBlocked;
+
+  /// No description provided for @egressLedgerEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No network activity has been recorded yet.'**
+  String get egressLedgerEmpty;
+
+  /// No description provided for @egressLedgerEmptyFiltered.
+  ///
+  /// In en, this message translates to:
+  /// **'No entries match this filter.'**
+  String get egressLedgerEmptyFiltered;
+
+  /// No description provided for @egressLedgerLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read the log from this device.'**
+  String get egressLedgerLoadFailed;
+
+  /// No description provided for @egressLedgerReasonLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'This computer or local network'**
+  String get egressLedgerReasonLocal;
+
+  /// No description provided for @egressLedgerReasonRegistered.
+  ///
+  /// In en, this message translates to:
+  /// **'Registered host'**
+  String get egressLedgerReasonRegistered;
+
+  /// No description provided for @egressLedgerReasonUserConfigured.
+  ///
+  /// In en, this message translates to:
+  /// **'Endpoint you configured'**
+  String get egressLedgerReasonUserConfigured;
+
+  /// No description provided for @egressLedgerReasonUnregistered.
+  ///
+  /// In en, this message translates to:
+  /// **'Not registered, so refused'**
+  String get egressLedgerReasonUnregistered;
+
+  /// No description provided for @agentActionsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Agent actions that can\'t be undone'**
+  String get agentActionsTitle;
+
+  /// No description provided for @agentActionsNote.
+  ///
+  /// In en, this message translates to:
+  /// **'These actions are refused unless you turn them on here.'**
+  String get agentActionsNote;
+
+  /// No description provided for @agentActionsEmailLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Send email'**
+  String get agentActionsEmailLabel;
+
+  /// No description provided for @agentActionsPaymentLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Make payments'**
+  String get agentActionsPaymentLabel;
+
+  /// No description provided for @agentActionsDeleteLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete data'**
+  String get agentActionsDeleteLabel;
+
+  /// No description provided for @agentActionsFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The change could not be saved or confirmed. It was not changed.'**
+  String get agentActionsFailed;
+
+  /// No description provided for @agentActionsConfirmEmailTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow the agent to send email?'**
+  String get agentActionsConfirmEmailTitle;
+
+  /// No description provided for @agentActionsConfirmEmailBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The agent may send email as you, without asking again. Sent email cannot be taken back. You can turn this off at any time.'**
+  String get agentActionsConfirmEmailBody;
+
+  /// No description provided for @agentActionsConfirmPaymentTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow the agent to make payments?'**
+  String get agentActionsConfirmPaymentTitle;
+
+  /// No description provided for @agentActionsConfirmPaymentBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The agent may spend your money, without asking again. Payments may not be refundable. You can turn this off at any time.'**
+  String get agentActionsConfirmPaymentBody;
+
+  /// No description provided for @agentActionsConfirmDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow the agent to delete data?'**
+  String get agentActionsConfirmDeleteTitle;
+
+  /// No description provided for @agentActionsConfirmDeleteBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The agent may delete files and data, without asking again. Deleted data may not be recoverable. You can turn this off at any time.'**
+  String get agentActionsConfirmDeleteBody;
+
+  /// No description provided for @agentActionsConfirmAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow'**
+  String get agentActionsConfirmAction;
+
+  /// No description provided for @agentActionsConfirmCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get agentActionsConfirmCancel;
 }
 
 class _AppLocalizationsDelegate

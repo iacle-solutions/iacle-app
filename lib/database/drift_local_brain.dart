@@ -200,6 +200,19 @@ class KnowledgeFolders extends Table {
       ];
 }
 
+/// On-device record of every outbound request the egress guard checked
+/// (#1347). Holds the host and the decision only: never a path, query string,
+/// header or body (a provider key can sit in the query). Kept on this device.
+class EgressLedger extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  DateTimeColumn get timestamp => dateTime().withDefault(currentDateAndTime)();
+  TextColumn get host => text()();
+
+  /// Name of the `EgressReason` value.
+  TextColumn get reason => text()();
+  BoolColumn get allowed => boolean()();
+}
+
 /// Text chunks of indexed files. [startOffset]/[endOffset] are character
 /// offsets in the decoded file, used to cite the source. [embedding] is a JSON
 /// array written only when a loopback Ollama embedding model was available.
@@ -213,6 +226,7 @@ class KnowledgeChunks extends Table {
   TextColumn get chunkText => text()();
   TextColumn get embedding => text().nullable()();
   TextColumn get embeddingModel => text().nullable()();
+  IntColumn get pageNumber => integer().nullable()();
 }
 
 // ============================================================================
@@ -583,6 +597,7 @@ class ConversationMemories extends Table {
   FileContentCache,
   KnowledgeFolders,
   KnowledgeChunks,
+  EgressLedger,
   LlmProviders,
   ModelCapacity,
   LlmRequests,
@@ -607,7 +622,7 @@ class LocalBrain extends _$LocalBrain {
   LocalBrain.withExecutor(super.executor);
 
   @override
-  int get schemaVersion => 13;
+  int get schemaVersion => 15;
 
   /// Creates the hub channel tables (#1065). Safe to call more than once.
   Future<void> ensureHubChannelTables() async {
@@ -692,6 +707,14 @@ class LocalBrain extends _$LocalBrain {
             // Permissioned business knowledge folders and chunks (#1178).
             await m.createTable(knowledgeFolders);
             await m.createTable(knowledgeChunks);
+          }
+          if (from < 14) {
+            // On-device egress ledger (#1347).
+            await m.createTable(egressLedger);
+          }
+          if (from < 15) {
+            // PDF page citation for KnowledgeChunks (#1427).
+            await m.addColumn(knowledgeChunks, knowledgeChunks.pageNumber);
           }
         },
       );
