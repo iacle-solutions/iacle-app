@@ -1,0 +1,13 @@
+{
+  "payload": {
+    "brand": "iacle",
+    "format": "iacle-whitelabel-1",
+    "issued": "2026-12-12",
+    "licensee": "IAClé",
+    "plan": "whitelabel",
+    "seats": 5,
+    "expires": "2027-12-31"
+  },
+  "signing_key_id": "iacle-whitelabel-2026",
+  "signature": "4wxK22tqsI1IWcWZY1GGNbKkfOqsB-Grnxpqu_Llb2grXFF6JUX6Tp3ix0qYsU16sdBXVOphElMcl28KZWa3DQ"
+}

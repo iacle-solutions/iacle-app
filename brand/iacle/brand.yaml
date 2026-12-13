@@ -58,3 +58,220 @@ manifest_description: "Assistant local pour les entreprises du Québec. Clavarda
 appstream_summary: "Assistant local pour les entreprises du Québec"
 appstream_description: "IAClé est un assistant local d'abord. L'agent tourne sur un ordinateur chez le client. L'audit vérifie si cet ordinateur peut l'héberger."
 developer_name: IAClé
+privacy_body: |
+  # Politique de confidentialité
+
+  IAClé (« IAClé », « nous », « notre » ou « nos ») est un compagnon d'intelligence artificielle local d'abord pour ordinateur de bureau et le Web. La présente Politique de confidentialité explique quels renseignements nous recueillons, comment nous les utilisons et les choix qui s'offrent à vous. IAClé est conçu pour garder vos données sur votre propre appareil par défaut; les fonctions infonuagiques sont optionnelles et ne s'activent que lorsque vous les activez explicitement.
+
+  > **En un mot : local d'abord.** Vos conversations, votre mémoire (« cerveau local ») et vos paramètres sont conservés dans une base de données sur votre propre machine. Nous ne vendons pas vos données, nous ne les utilisons pas à des fins publicitaires et nous ne les exploitons pas pour entraîner des modèles. Lorsque vous choisissez de vous connecter ou d'activer les services infonuagiques, un ensemble limité de renseignements est traité comme décrit ci-dessous. L'historique de clavardage n'est téléversé que lorsque les Services infonuagiques sont activés, y compris dans l'application Web (section 2.2).
+
+  ## 1. Qui sommes-nous
+
+  IAClé est un logiciel que vous exécutez sur vos propres appareils, éventuellement relié à des moteurs d'exécution d'agents et à des services que vous choisissez. La présente politique couvre les applications de bureau et Web d'IAClé ainsi que les services de première partie qui prennent en charge la connexion et la synchronisation infonuagique optionnelle. Si vous reliez IAClé à des moteurs d'exécution ou à des fournisseurs de modèles tiers, le traitement de vos données par ces tiers est régi par leurs propres politiques.
+
+  ## 2. Renseignements que nous recueillons
+
+  ### 2.1 Renseignements de compte (connexion)
+
+  La connexion est optionnelle et est gérée par Cloudflare Access (Cloudflare, Inc.). Sur la page de connexion, vous prouvez votre identité au moyen d'un code à usage unique envoyé à votre courriel, ou par un compte Google ou GitHub lorsque ces options sont offertes. Cloudflare indique ensuite à notre service qui s'est connecté. Nous recevons et conservons :
+
+  - votre adresse courriel;
+  - un identifiant de compte émis par Cloudflare Access;
+  - lorsque Cloudflare Access les fournit pour votre méthode de connexion : votre nom, surnom, lien vers votre photo de profil, paramètre de langue (locale) et si votre adresse courriel est vérifiée.
+
+  La connexion crée aussi des enregistrements de session, de sécurité et d'activité sur notre serveur (section 2.7).
+
+  Lorsque vous êtes connecté et que vous activez les services infonuagiques, dans l'application Web comme dans l'application de bureau ou mobile, nous conservons aussi vos conversations (section 2.2).
+
+  Nous ne recevons pas votre mot de passe et nous ne demandons pas l'accès à votre Gmail, Google Drive, vos contacts, vos dépôts ni à tout autre service Google ou GitHub.
+
+  ### 2.2 Contenu que vous créez
+
+  Les conversations, la mémoire de l'avatar, les notes et la configuration que vous créez dans IAClé sont gardés localement sur votre appareil. Sur l'application de bureau et mobile, la base de données locale (`local_brain.sqlite`) est chiffrée au repos à l'aide d'AES-256 compatible SQLCipher; sa clé provient d'une variable d'environnement ou du trousseau du système d'exploitation, et non de la configuration de l'application. L'historique de clavardage est gardé dans un fichier distinct (`conversations.json.enc`) chiffré avec AES-256 sous sa propre clé, stockée dans le trousseau du système d'exploitation.
+
+  L'application n'écrit jamais ces clés en clair. Si le trousseau n'est pas disponible, l'historique de clavardage n'est pas enregistré tant qu'il ne l'est pas à nouveau. Un fichier d'historique que l'application ne peut plus déchiffrer (p. ex. après la réinitialisation du trousseau) est mis de côté sous un nouveau nom plutôt qu'écrasé, et est supprimé quand vous supprimez vos données locales. Sur le Web, les paramètres sont gardés dans le stockage limité à l'origine du navigateur. L'historique de clavardage n'y est pas écrit. Services infonuagiques désactivés, une session Web garde la conversation uniquement en mémoire et ne la téléverse pas. Activez aussi le chiffrement de disque de votre système (BitLocker, FileVault ou LUKS). Ce contenu reste sur votre appareil à moins que vous n'activiez explicitement les services infonuagiques ou que vous ne connectiez un moteur d'exécution distant, auquel cas il n'est transmis qu'à la destination choisie. La personnalité d'avatar que vous définissez (nom de l'agent, paramètres de ton, étape) est envoyée au moteur d'exécution d'agent connecté, sur votre machine par défaut, qui l'inclut dans les instructions de chaque réponse; elle atteint donc le même fournisseur de modèles que celui utilisé par votre moteur d'exécution pour la conversation elle-même.
+
+  **Interrupteur Services infonuagiques.** L'enregistrement de l'appareil, la synchronisation du cerveau et celle de l'historique de clavardage avec notre service infonuagique ne se produisent qu'après activation de **Paramètres → Général → « Services infonuagiques »** et confirmation. L'interrupteur est désactivé par défaut. Actif, l'application envoie :
+
+  - l'enregistrement de l'appareil et une pulsation toutes les 2 minutes : identifiant, nom, plateforme, version de l'application, et, si Tailscale tourne sur cet appareil, son adresse Tailscale;
+  - la synchronisation du cerveau toutes les 5 minutes : événements d'activité de l'agent et modifications d'enregistrements en attente sur cet appareil sont téléversés, événements récents téléchargés;
+  - l'historique de clavardage, pendant que vous êtes connecté : vos conversations et leurs messages sont téléversés, les conversations sauvegardées sur notre serveur sont téléchargées.
+
+  Désactiver l'interrupteur arrête les nouveaux téléversements, mais ne supprime pas les données déjà présentes sur notre serveur.
+
+  **Liste d'hôtes autorisés (partielle).** La plupart des clients HTTP propres à l'application refusent toute requête vers un hôte qui n'est pas sur cet appareil ou sur le réseau local, qui ne figure pas dans notre liste publiée d'hôtes, et qui n'est pas l'adresse d'un point de terminaison que vous avez configuré (votre passerelle d'agent ou URL Hermes, ou l'URL de base d'un fournisseur ajouté). Cela couvre les fournisseurs de modèles infonuagiques (GLM, Kimi, Gemini), la vérification des mises à jour, les appels au moteur d'exécution Hermes et aux serveurs de modèles locaux, les appels de compte, d'administration, de conversation, de sauvegarde, de facturation et de téléversement de journaux vers notre serveur, le connecteur d'appareil et la synchronisation du cerveau. Cela ne couvre pas encore la sonde d'appariement du concentrateur mobile, le testeur d'API développeur de l'écran de débogage, les connexions WebSocket et tunnel, les connexions de boîte aux lettres (IMAP/SMTP) et les SDK tiers. Les hôtes de vos points de terminaison configurés sont lus dans vos paramètres enregistrés et gardés en mémoire; seuls les noms d'hôtes sont gardés.
+
+  **Journal des requêtes (sur cet appareil, clients protégés seulement).** Pour chaque requête de ce client, autorisée ou refusée, l'application écrit une ligne dans la base de données locale : l'heure, le nom d'hôte, le code de raison et si elle a été autorisée. Elle ne stocke pas le chemin, la chaîne de requête, les en-têtes ni le corps. Les 5 000 lignes les plus récentes sont gardées, les plus anciennes supprimées. Le journal ne nous est pas envoyé. Il ne couvre que les clients protégés décrits ci-dessus, et non chaque requête de l'application. Vous pouvez le consulter, du plus récent au plus ancien, filtré par autorisé ou bloqué, dans Paramètres → Général → Journal d'activité réseau. L'écran est en lecture seule et l'application ne peut pas l'exporter.
+
+  **Historique de clavardage sur notre serveur.** L'application envoie vos conversations à notre serveur uniquement quand vous êtes connecté **et** que l'interrupteur Services infonuagiques est activé. Cela inclut l'application Web. L'application Web n'a pas de stockage de clavardage dans le navigateur : avec l'interrupteur désactivé, la conversation n'existe que jusqu'à ce que vous quittiez la page. Avec l'interrupteur activé, les conversations, texte de chaque message compris, sont gardées sur notre serveur jusqu'à leur suppression. L'application n'offre pas encore de contrôle pour les supprimer; pour les faire retirer, communiquez avec nous à l'adresse de la section 12.
+
+  Sur l'application de bureau, la personnalité de l'avatar, ses entrées de mémoire et un court résumé de contexte sont aussi écrits en Markdown en clair non chiffré (`personality.md`, `memory.md`, `context.md`) dans le répertoire de compétences du moteur d'exécution de votre agent, afin que celui-ci puisse les lire. Ils ne sont protégés que par les permissions de fichiers et le chiffrement de disque de votre système d'exploitation. La suppression de vos données locales supprime ces trois fichiers; les autres fichiers du dossier ne sont pas touchés.
+
+  ### 2.3 Renseignements sur l'appareil et diagnostic
+
+  Pour assurer la fiabilité de l'application, nous pouvons traiter des renseignements techniques limités (version de l'application, système d'exploitation, diagnostics d'erreurs ou de plantages). La signalement des plantages est **désactivée à moins que vous ne l'activiez** sous Paramètres → Général → « Envoyer les rapports de plantage » **et** que les Services infonuagiques soient aussi activés. L'un ou l'autre des interrupteurs désactivé signifie que rien n'est envoyé. Les deux activés, les rapports de plantage (message d'erreur, trace de pile, version de l'application et système d'exploitation) sont envoyés à Sentry (Functional Software, Inc.), dont les serveurs peuvent se trouver hors de votre pays. Les rapports sont configurés pour ne pas inclure les détails de votre compte ni un historique de votre activité; un message d'erreur peut néanmoins contenir des fragments des données traitées au moment où l'erreur s'est produite. Comme pour toute connexion Internet, les serveurs de Sentry voient l'adresse IP d'où provient le rapport.
+
+  Dans l'application Web, lorsque la signalement des plantages et les Services infonuagiques sont tous deux activés, les lignes de journal de diagnostic de l'application sont aussi envoyées à notre serveur API, chacune avec son heure, son niveau, l'adresse de la page sans sa chaîne de requête ni son fragment, et l'agent utilisateur du navigateur. Sinon, ces lignes restent dans votre navigateur et rien n'est envoyé.
+
+  Lorsque vous cliquez sur **Vérifier maintenant** dans la section de mise à jour des Paramètres, l'application demande à GitHub (`api.github.com`) la dernière version, et le téléchargement d'une version à partir de la page de téléchargement ouvre un lien GitHub; GitHub voit votre adresse IP pour ces requêtes. Les images dans les notes de version ne se chargent que lorsque vous cliquez dessus.
+
+  L'application télécharge le programme d'installation du fournisseur (`install.sh`) depuis `https://raw.githubusercontent.com/NousResearch/hermes-agent/<tag>/scripts/install.sh`, où `<tag>` est l'étiquette de version avec laquelle cette version de l'application a été testée (`assets/pistisai/hermes/supported-hermes.json`, p. ex. `v0.23.6`). L'application épingle le programme à cette étiquette afin qu'une nouvelle version en amont ne puisse pas modifier silencieusement ce qui est installé. Il s'exécute ensuite sur cet ordinateur; cet hôte et les registres de paquets qu'il contacte (par exemple `pypi.org`, `files.pythonhosted.org` pour récupérer les paquets Python dont la passerelle a besoin) voient votre adresse IP et les fichiers demandés. Rien n'est téléchargé à moins que vous ne cliquiez sur Installer, et l'application n'envoie rien sur vous ou vos données dans cette requête. Un opérateur CI peut remplacer l'URL du programme par la variable d'environnement `HERMES_INSTALL_URL`, ce qui est la seule situation dans laquelle `https://hermes-agent.nousresearch.com/install.sh` (la page « installer la version stable actuelle » du fournisseur) est contactée.
+
+  ### 2.4 Réponses vocales
+
+  La synthèse vocale en ligne de Microsoft (par l'outil `edge-tts`) est **désactivée par défaut**. Lorsque vous activez **Autoriser la synthèse vocale en ligne de Microsoft** et les **Services infonuagiques**, le texte prononcé pour une réponse vocale en ligne est envoyé au service vocal de Microsoft pour produire l'audio. La synthèse vocale locale reste disponible sans ce paramètre.
+
+  ### 2.5 Fournisseurs de modèles infonuagiques optionnels
+
+  Par défaut, IAClé n'appelle pas de LLM infonuagiques tiers. Les adaptateurs optionnels (Zhipu/GLM, Moonshot/Kimi, Google Gemini) exigent l'interrupteur **Services infonuagiques**, un consentement explicite dans les Paramètres (**Autoriser les fournisseurs LLM infonuagiques**) et une version fournissant la clé API correspondante (`GLM_API_KEY`, `KIMI_API_KEY` ou `GEMINI_API_KEY`). Sans ce consentement, les adaptateurs ne sont pas enregistrés; sans clé, ils ne peuvent pas appeler le fournisseur. Le routeur ne substitue pas un modèle infonuagique lorsque les Services infonuagiques sont désactivés. Lorsque toutes ces conditions sont réunies et que vous sélectionnez ce fournisseur, l'invite et le contenu de la conversation que vous envoyez sont transmis à ce fournisseur selon ses propres conditions. Les moteurs d'exécution d'agents locaux (p. ex. Hermes) et les fournisseurs de modèles de soutien locaux (Ollama, LM Studio) restent sur votre machine à moins que vous ne les dirigiez ailleurs. Le moteur d'exécution Hermes peut aussi contacter `https://openrouter.ai` au démarrage pour consulter les métadonnées des modèles; IAClé ne bloque pas encore cela.
+
+  ### 2.6 Caméra, microphone, écran et contrôle de bureau
+
+  Les fonctionnalités optionnelles de vision (caméra/OCR), vocales et de contrôle de bureau fonctionnent sous votre autorisation explicite, limitée à l'appareil. Les données multimédias et d'écran capturées par ces fonctionnalités sont traitées localement ou par le moteur d'exécution sélectionné; IAClé ne recueille pas et ne garde pas ce contenu sur nos serveurs. Les captures d'écran, images de caméra et audio des réponses vocales sont écrits comme fichiers temporaires en clair dans un dossier de l'application à l'intérieur du répertoire temporaire du système; sur macOS et Linux, ce dossier n'est lisible que par votre compte utilisateur (mode 0700), et l'application retombe sur son dossier de soutien si le temporaire ne peut être utilisé en toute sécurité. Certaines captures sont supprimées immédiatement après usage (p. ex. vérifications de présence, analyse de captures d'écran); les autres restent jusqu'à ce que le système vide son répertoire temporaire ou que vous supprimiez vos données locales, ce qui supprime tout le dossier.
+
+  ### 2.7 Enregistrements conservés par notre serveur lorsque vous vous connectez
+
+  La présente section s'applique uniquement à la connexion optionnelle et au service infonuagique. Rien n'y est recueilli pendant que vous utilisez l'application sans vous connecter.
+
+  - **Sessions.** Chaque session connectée est enregistrée dans notre base de données avec un identifiant de session aléatoire, un hachage de votre jeton de connexion, sa date d'expiration, l'heure de votre dernière activité, votre adresse IP et l'agent utilisateur de votre navigateur ou de votre application. L'application peut aussi copier ses jetons de connexion (jeton d'accès, jeton d'identification, jeton de rafraîchissement) dans cet enregistrement de session pour les relire depuis le serveur. Ces jetons sont chiffrés par notre serveur (AES-256-GCM, lié à votre compte) avant d'être écrits dans la base de données; la clé est gardée dans la configuration du serveur, et non dans la base de données. Ils ne servent qu'à restaurer votre session connectée. Le serveur supprime les sessions après leur expiration (il vérifie toutes les 15 minutes) et conserve un nombre limité de sessions actives par compte; une session dont vous vous déconnectez est marquée inactive et supprimée à son expiration.
+  - **Enregistrements de sécurité et d'activité.** Le journal d'audit de connexion, les événements de sécurité (p. ex. une connexion refusée), les enregistrements d'activité du compte et l'accès aux tunnels partagés inscrivent votre adresse IP et votre agent utilisateur avec chaque événement. Les détails des événements de sécurité gardent les adresses courriel masquées et sans jetons.
+  - **Journaux du serveur.** Le journal des requêtes du serveur enregistre l'adresse de chaque requête (jetons de session et valeurs de type identifiants supprimés), votre identifiant de compte, votre adresse IP et votre agent utilisateur. Les lignes sur la connexion, l'administration et l'envoi de courriels masquent les adresses courriel. En production, ces fichiers journaux sont tournés par taille (au plus cinq fichiers de 10 Mo chacun). Les lignes de journal de l'application Web (section 2.3) vont dans un fichier séparé plafonné à 10 Mo, avec un fichier plus ancien gardé.
+  - **Conservation des enregistrements d'audit et de sécurité.** Le serveur supprime les enregistrements du journal d'audit général, du journal d'audit de connexion, des événements de sécurité et du journal d'audit administrateur datant de plus de 90 jours (modifiable par l'opérateur; 90 jours est la valeur par défaut). La purge est exécutée automatiquement toutes les 15 minutes, en même temps que le nettoyage des sessions. Les autres enregistrements du serveur, comme les conversations et les enregistrements d'utilisation, n'ont pas de période de suppression automatique; ils sont gardés jusqu'à suppression sur demande ou lors de la suppression de votre compte (section 7).
+  - **Signalement des erreurs du serveur.** Indépendamment de l'interrupteur « Envoyer les rapports de plantage » de l'application, nos serveurs envoient leurs propres rapports d'erreur à Sentry lorsque l'opérateur du serveur configure une clé Sentry (`SENTRY_DSN`). Votre interrupteur de rapport de plantage ne désactive pas cela. Ces rapports contiennent des erreurs du serveur, certains messages du journal et des traces de performance pour un échantillon de requêtes, et peuvent inclure votre identifiant de compte et l'adresse de la requête. Ils sont configurés pour ne pas joindre les détails utilisateur, les témoins (cookies), les corps de requête ou de réponse, les données de requête de base de données, ni les en-têtes de transfert et d'IP client. Avant l'envoi, les en-têtes `Authorization`, `Cookie`, `Set-Cookie`, l'assertion Cloudflare Access et `X-Api-Key`, les témoins et les paramètres de type jeton dans l'adresse de la requête (tels que `token`, `access_token` ou `api_key`) en sont retirés; d'autres en-têtes peuvent être inclus. Une adresse courriel dans les données utilisateur d'un rapport est retirée, et les erreurs d'autorisation et les réponses 401, 403 et 404 ne sont pas signalées.
+
+  ### 2.8 Analyse du site Web hébergé
+
+  Le site Web hébergé autorise un script de `https://static.cloudflareinsights.com` (Cloudflare Web Analytics sur le plan gratuit de Cloudflare). Quand ce produit est activé pour la zone, Cloudflare ajoute le script aux pages et le navigateur le charge. Le script ne fait pas partie des applications de bureau ou mobile. La requête du script va à Cloudflare, qui voit l'adresse de la page et l'IP du navigateur, comme pour tout script de cet hôte. Nous gardons cet hôte parce que le plan gratuit ne nous permet pas de supprimer ou de renommer la balise; il faut pour cela un plan Cloudflare payant. Cela est distinct de la connexion (section 2.1).
+
+  ### 2.9 Votre propre boîte aux lettres (IMAP)
+
+  Désactivé jusqu'à ce que vous connectiez vous-même une boîte aux lettres (Connecteurs, puis **Boîte aux lettres IMAP**). Application de bureau seulement; la version Web ne l'offre pas. Vous saisissez l'adresse de votre serveur de messagerie, le port, votre nom d'utilisateur et votre mot de passe ou mot de passe d'application. IAClé n'a pas de serveur de messagerie par défaut et n'en contacte aucun tant que vous n'appuyez pas sur **Tester la connexion** ou **Connecter**.
+
+  Après la connexion, l'application contacte ce serveur directement depuis votre appareil chaque fois qu'un agent autorisé liste ou lit votre boîte de réception. Aucun serveur d'IAClé ne voit la connexion, votre mot de passe ni votre courriel. La connexion doit utiliser TLS (TLS dès le premier octet, ou STARTTLS avant l'envoi de l'authentification); une connexion non chiffrée n'est acceptée que pour un serveur sur le même appareil (bouclage). Le système d'exploitation vérifie le certificat du serveur; un certificat qui échoue n'est pas accepté. Le serveur de messagerie reçoit votre adresse IP, votre nom d'utilisateur et votre mot de passe, et les traite selon ses propres conditions.
+
+  L'accès est en lecture seule par défaut. L'application ouvre la boîte de réception en lecture seule, liste les messages récents et en lit un à la fois (expéditeur, objet, texte); elle ne marque pas les messages comme lus et ne modifie pas la boîte aux lettres. Un interrupteur optionnel, désactivé par défaut, permet à un agent d'écrire des brouillons. Les brouillons restent dans l'application, sont gardés uniquement en mémoire et sont perdus à la fermeture; rien n'est écrit dans votre boîte aux lettres. Ce connecteur n'a pas de code pour envoyer des courriels; rien n'est envoyé par son intermédiaire.
+
+  **Trier la boîte de réception maintenant** (sur la même page) ne s'exécute que lorsque vous appuyez dessus. Il liste et lit jusqu'à 20 messages récents et classe chacun comme urgent, courant ou pourriel. Pour décider, l'application envoie l'expéditeur, l'objet et le début du texte à un modèle local sur cet ordinateur (Ollama, LM Studio ou llama.cpp à une adresse de bouclage), jamais à un modèle distant ou infonuagique. À défaut de modèle utilisable, des règles de mots-clés intégrées décident. Les catégories et les brouillons que vous écrivez sont affichés dans l'application et conservés uniquement en mémoire; ils sont perdus à la fermeture de l'application. Le journal d'audit local enregistre chaque décision comme la catégorie, la façon dont elle a été décidée et une courte référence dérivée d'un hachage de l'identifiant du message, jamais l'objet, l'expéditeur ni le texte. L'application ne publie les résultats du tri nulle part ailleurs et n'envoie aucune notification à l'extérieur.
+
+  Votre mot de passe est stocké dans le stockage sécurisé du système d'exploitation sur cet appareil et n'est écrit ni dans les journaux, ni dans le journal d'audit, ni dans aucun résultat. La déconnexion supprime le mot de passe enregistré et tous les brouillons de cet appareil. Elle ne peut pas faire oublier un mot de passe au serveur de messagerie; pour qu'un mot de passe d'application cesse de fonctionner, retirez-le chez votre fournisseur de messagerie. Ce qu'un agent fait du texte d'un message suit le moteur d'exécution et le modèle que vous avez choisis, comme pour tout autre contenu que vous lui donnez.
+
+  ## 3. Comment nous utilisons les renseignements
+
+  - pour vous authentifier et sécuriser votre compte;
+  - pour fournir, maintenir et améliorer la fonctionnalité de l'application;
+  - pour synchroniser vos données entre vos appareils lorsque vous activez la synchronisation infonuagique;
+  - pour conserver l'historique de votre clavardage Web pendant que vous êtes connecté et que les Services infonuagiques sont activés;
+  - pour diagnostiquer les problèmes et améliorer la fiabilité et la sécurité.
+
+  Nous ne vendons pas vos renseignements personnels et nous ne les utilisons pas à des fins publicitaires.
+
+  ## 4. Données utilisateur de Google
+
+  La présente section s'applique si vous choisissez de vous connecter avec un compte Google. L'utilisation par IAClé des renseignements reçus des API Google et leur transfert à toute autre application seront conformes à la [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy), y compris aux exigences d'utilisation limitée. Plus précisément :
+
+  - nous utilisons les données de compte Google uniquement pour fournir et améliorer la connexion et les fonctionnalités visibles par l'utilisateur que vous demandez;
+  - nous ne transférons pas les données utilisateur Google à des tiers, sauf si cela est nécessaire pour fournir ou améliorer l'application, pour nous conformer au droit applicable, ou dans le cadre d'une fusion ou d'une acquisition;
+  - nous n'utilisons pas les données utilisateur Google à des fins publicitaires;
+  - nous ne permettons pas à des personnes de lire les données utilisateur Google, sauf si nous avons votre consentement, si cela est nécessaire pour la sécurité, ou si la loi l'exige.
+
+  ## 5. Comment nous conservons et protégeons vos renseignements
+
+  - **Sur l'appareil :** le contenu de l'application est conservé localement sur votre machine. L'application de bureau et mobile chiffre `local_brain.sqlite` avec AES-256 (compatible SQLCipher) et l'historique de clavardage (`conversations.json.enc`) avec AES-256, clés dans le trousseau du système d'exploitation; protégez aussi le volume avec le chiffrement de disque. L'application Android se soustrait à la sauvegarde système Android, donc ses données ne sont pas copiées dans les sauvegardes infonuagiques ni sur un autre appareil lors d'un transfert.
+  - **Authentification :** la connexion est gérée par Cloudflare Access; notre service conserve votre adresse courriel, votre identifiant de compte et les champs de profil de la section 2.1, plus les enregistrements de session de la section 2.7. Les jetons de connexion copiés dans un enregistrement de session sont chiffrés par notre serveur avant d'être écrits dans la base de données.
+  - **Historique de clavardage sur notre serveur :** les conversations sont conservées dans notre base de données, texte des messages compris, uniquement lorsque vous êtes connecté et que les Services infonuagiques sont activés (bureau, mobile et Web). Elles ne sont pas chiffrées de bout en bout.
+  - **En transit :** les connexions aux services de première partie utilisent un transport chiffré (HTTPS/TLS). Une connectivité privée d'appareil à appareil est disponible via Tailscale.
+  - **Accès au concentrateur local :** le concentrateur de bureau n'écoute que sur cet ordinateur par défaut. Si vous activez « Accès distant au concentrateur » dans Paramètres → Connexions, il accepte aussi les appareils de votre réseau local ou tailnet; cet accès est désactivé jusqu'à activation et exige un jeton porteur pour chaque point de terminaison privé.
+
+  Aucune méthode de stockage ou de transmission n'est totalement sécurisée, mais nous appliquons des mesures de protection techniques et organisationnelles raisonnables, adaptées aux données en cause.
+
+  ## 6. Partage et tiers
+
+  Nous partageons des renseignements uniquement dans les circonstances limitées suivantes :
+
+  - **Cloudflare** — pour vous authentifier à la connexion (Cloudflare Access);
+  - **Cloudflare Web Analytics** — sur le site Web hébergé seulement, le navigateur peut charger `https://static.cloudflareinsights.com` lorsque Web Analytics est activé pour la zone (section 2.8);
+  - **Google ou GitHub** — uniquement si vous choisissez de vous connecter avec ce compte;
+  - **Diagnostics d'erreur (Sentry)** — rapports de plantage de l'application, uniquement si vous activez la signalement des plantages; rapports d'erreur de nos serveurs quand l'opérateur configure Sentry (section 2.7);
+  - **Service vocal Microsoft** — uniquement lorsque vous activez la synthèse vocale en ligne de Microsoft, le texte des réponses lues à voix haute avec cette voix en ligne;
+  - **Fournisseurs de modèles infonuagiques optionnels (Zhipu, Moonshot, Google Gemini)** — uniquement lorsque vous activez les fournisseurs LLM infonuagiques, qu'une version inclut leur clé API et que vous utilisez ce fournisseur;
+  - **Votre serveur de messagerie** — uniquement si vous connectez une boîte aux lettres : votre nom d'utilisateur, votre mot de passe et les requêtes pour lister et lire vos courriels, envoyées par TLS depuis votre appareil à l'hôte saisi (section 2.10);
+  - **Moteurs d'exécution et fournisseurs que vous choisissez** — uniquement les données que vous demandez à IAClé de leur envoyer.
+
+  Nous ne vendons, ne louons ni n'échangeons vos renseignements personnels.
+
+  ## 7. Conservation et suppression des données
+
+  Le contenu gardé localement reste sur votre appareil jusqu'à ce que vous le supprimiez ou désinstalliez l'application. Vous pouvez exporter ou supprimer définitivement les données locales de l'agent depuis Paramètres → Stockage → Données locales de l'agent (effacement local en quelques secondes). L'effacement supprime la base de données locale, l'historique de clavardage chiffré, les fichiers Markdown de l'avatar de la section 2.2 et les captures temporaires de l'application. Il ne supprime pas la transcription de clavardage que votre moteur d'exécution d'agent garde sur sa machine; après un effacement, l'application n'importe plus les messages d'avant l'effacement, mais vous devez effacer cette transcription dans le moteur d'exécution lui-même. Pour les données de compte détenues par notre fournisseur d'authentification, vous pouvez demander la suppression de votre compte et des enregistrements d'authentification associés en communiquant avec nous à l'adresse ci-dessous; nous supprimerons ces données, sauf si la loi nous y oblige (cible de traitement du fournisseur : dans les quelques heures suivant une demande vérifiée).
+
+  Vous pouvez supprimer vous-même votre compte sur notre serveur : un compte connecté peut appeler le point de terminaison de suppression de compte du serveur, ce qui exige une phrase de confirmation explicite et est limité à quelques tentatives par heure. L'application dispose d'un bouton « Supprimer mon compte » à cet effet dans les Paramètres généraux, affiché uniquement lorsque vous êtes connecté à un compte infonuagique; il vous demande de saisir la phrase de confirmation, exige que les Services infonuagiques soient activés (il n'envoie rien tant que l'interrupteur est désactivé) et ne vous déconnecte qu'après la confirmation du serveur. Il ne supprime pas les données conservées sur votre appareil (utilisez « Supprimer toutes les données locales » à cette fin). Vous pouvez aussi nous demander de supprimer votre compte (voir ci-dessous). Les deux voies utilisent la suppression complète du serveur, qui en une étape supprime votre enregistrement de compte, vos sessions (y compris tous les jetons de connexion stockés), vos abonnements, vos conversations et leurs messages, vos préférences, vos enregistrements d'utilisation et d'activité, ainsi que les enregistrements de tunnels et leurs journaux d'accès. Les enregistrements d'audit de sécurité (le journal d'audit général et le journal d'audit de connexion) sont conservés aux fins d'enquête sur les abus, mais le lien avec vous est supprimé : l'identifiant utilisateur, l'adresse IP, l'agent utilisateur et les détails sont effacés. Les événements de sécurité qui mentionnent votre identifiant de compte ou votre courriel ne conservent que le type d'événement et l'heure. Une suppression que vous effectuez vous-même laisse un enregistrement d'audit indiquant qu'elle a eu lieu, sans votre identité. Les enregistrements d'audit et de sécurité sont de toute façon supprimés après 90 jours (section 2.7). Aucune période de suppression automatique n'est définie pour les autres enregistrements du serveur.
+
+  Deux règles s'appliquent à la suppression sur notre serveur. Premièrement, la suppression en libre-service est refusée tant qu'un abonnement payant est actif (statut actif, en essai ou en retard, et non déjà configuré pour se terminer à la fin de la période) : le serveur répond que vous devez d'abord annuler votre forfait payant, l'application affiche le même message, vous restez connecté et rien n'est supprimé. Le forfait annulé (ou aucun), la suppression a lieu. Deuxièmement, lorsque nos administrateurs suppriment des comptes en bloc, la valeur par défaut est la même suppression complète (dure). Une suppression douce, qui ne fait que marquer le compte comme supprimé et garde ses données en place, ne s'exécute que sur demande explicite d'un administrateur; ce n'est pas la valeur par défaut.
+
+  ## 8. Vos droits et vos choix
+
+  - accéder aux renseignements de votre compte, les corriger ou les supprimer;
+  - exporter ou supprimer vos données locales depuis l'application;
+  - activer ou désactiver la signalement des plantages sous Paramètres → Général;
+  - désactiver les réponses vocales si vous ne voulez pas que le texte soit envoyé au service vocal de Microsoft;
+  - les fournisseurs de modèles infonuagiques (Zhipu, Moonshot, Gemini) sont absents à moins qu'une version inclue leurs clés API; lorsqu'ils sont présents, seules les invites que vous acheminez vers ce fournisseur sont envoyées;
+  - si vous vous êtes connecté avec Google, révoquer cet accès à tout moment via vos [Autorisations du compte Google](https://myaccount.google.com/permissions);
+  - choisir d'activer les services infonuagiques (Paramètres → Général → « Services infonuagiques », désactivé par défaut) ou de garder IAClé entièrement local. Avec cette option désactivée, il n'y a pas de repli sur un modèle infonuagique, pas de stockage infonuagique, pas de télémétrie, pas d'enregistrement d'appareil et pas d'appel de facturation.
+
+  ## 9. Vie privée des enfants
+
+  IAClé ne s'adresse pas aux enfants de moins de 13 ans (ou l'âge minimal de consentement numérique dans votre juridiction) et nous ne recueillons pas sciemment de renseignements personnels auprès d'eux. Si vous pensez qu'un enfant nous a fourni des renseignements personnels, veuillez communiquer avec nous afin que nous puissions les retirer.
+
+  ## 10. Utilisateurs internationaux
+
+  Si vous accédez à IAClé depuis l'extérieur de la région où nos fournisseurs de services exercent, vos renseignements peuvent être traités dans d'autres pays. Nous prenons des mesures pour que des protections appropriées soient en place.
+
+  ## 11. Modifications à la présente politique
+
+  Nous pouvons mettre à jour la présente Politique de confidentialité de temps à autre. Le cas échéant, nous réviserons la date de « Dernière mise à jour » ci-dessus et, le cas échéant, fournirons un avis supplémentaire. L'utilisation continue d'IAClé après une mise à jour constitue l'acceptation de la politique révisée.
+
+  ## 12. Communiquez avec nous
+
+  Si vous avez des questions ou des demandes concernant la présente Politique de confidentialité ou vos données, communiquez avec nous à [{{privacy_email}}](mailto:{{privacy_email}}). Vous pouvez aussi joindre le projet à [{{repository_link}}]({{repository_url}}).
+
+terms_body: |
+  # Conditions d'utilisation
+
+  ## 1. Acceptation des conditions
+
+  En accédant à IAClé (« le Service ») ou en l'utilisant, vous acceptez d'être lié par les présentes Conditions d'utilisation. Si vous n'êtes pas d'accord, n'utilisez pas le Service.
+
+  ## 2. Description du service
+
+  IAClé est une application d'assistant alimentée par l'intelligence artificielle. Le Service comprend l'application de bureau, l'interface Web, les fonctionnalités de connectivité infonuagique, les API et la documentation connexe.
+
+  ## 3. Comptes utilisateurs
+
+  Vous êtes responsable de la protection de vos identifiants de compte. Vous devez fournir des renseignements exacts lors de la création d'un compte. Vous ne pouvez pas partager votre compte ni permettre à d'autres d'y accéder.
+
+  ## 4. Utilisation acceptable
+
+  Vous acceptez de ne pas faire un mauvais usage du Service, y compris, sans s'y limiter : tenter d'accéder aux comptes d'autres utilisateurs, faire de la rétro-ingénierie du logiciel, utiliser le Service pour des activités illégales, ou nuire au fonctionnement du Service.
+
+  ## 5. Données et vie privée
+
+  Votre utilisation du Service est régie par notre [Politique de confidentialité](/privacy). Nous traitons les données comme décrit dans cette politique, y compris les données d'authentification, les données d'utilisation et le contenu des conversations.
+
+  ## 6. Propriété intellectuelle
+
+  Le Service et son contenu original sont la propriété d'IAClé et sont protégés par les lois sur la propriété intellectuelle. Vous conservez la propriété de vos données.
+
+  ## 7. Résiliation
+
+  Nous pouvons suspendre ou résilier votre accès au Service à tout moment en cas de violation des présentes conditions ou pour toute autre raison à notre seule discrétion.
+
+  ## 8. Limitation de responsabilité
+
+  Le Service est fourni « tel quel » sans garantie d'aucune sorte. Nous ne sommes pas responsables des dommages indirects, accessoires ou consécutifs découlant de votre utilisation du Service.
+
+  ## 9. Modifications aux conditions
+
+  Nous pouvons mettre à jour les présentes conditions à tout moment. L'utilisation continue du Service après les modifications constitue l'acceptation des nouvelles conditions.
+
+  ## 10. Contact
+
+  Pour toute question concernant les présentes conditions, communiquez avec : [{{support_email}}](mailto:{{support_email}})

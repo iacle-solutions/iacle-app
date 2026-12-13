@@ -35,6 +35,23 @@ void main() {
       expect(result.seats, '5');
     });
 
+    test('the tracked brand licence verifies against the embedded key', () async {
+      // Guards key drift: a fork once embedded a public key that signed nothing,
+      // so its own licence was rejected at bake time while every unit test stayed
+      // green (no test bound the embedded key to a real, shipped licence).
+      final file = File('iacle.licence');
+      expect(file.existsSync(), isTrue,
+          reason: 'brand licence must be tracked, or a fresh clone cannot bake');
+      final result = await BrandLicence.validateJson(
+        await file.readAsString(),
+        requestedBrand: 'iacle',
+      );
+      expect(result.status, LicenceStatus.valid,
+          reason: 'embedded public key does not verify the tracked licence');
+      expect(result.isActive, isTrue);
+      expect(result.licensee, 'IAClé');
+    });
+
     test('tampered payload fails signature verification', () async {
       final tampered = jsonDecode(issued) as Map<String, dynamic>;
       (tampered['payload'] as Map<String, dynamic>)['seats'] = 999;

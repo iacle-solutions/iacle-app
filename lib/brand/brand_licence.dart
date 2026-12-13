@@ -74,11 +74,12 @@ class LicenceResult {
 class BrandLicence {
   const BrandLicence._();
 
-  /// Ed25519 public key (base64url, unpadded) for this fork's whitelabel key.
-  /// The private key stays with the licensor. Upstream's key does not verify
-  /// the IAClé licence.
+  /// Ed25519 public key (base64url, unpadded) of the licensor that signed
+  /// `iacle.licence`. The private key stays with the licensor and never enters
+  /// the repository. A fork that embeds a different key rejects its own licence,
+  /// which is what happened here: the previous value signed nothing.
   static const String _publicKeyB64Url =
-      'JnH0CFZOZbmc6ue9leMfd2td0jTed295UdCfzF61xHM';
+      'uvARHVV2_Qurygagw_hs44DlAm3gLintdgAQSResV6Y';
 
   static final Ed25519 _ed25519 = Ed25519();
 
