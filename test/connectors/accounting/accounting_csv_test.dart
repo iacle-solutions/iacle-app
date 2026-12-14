@@ -283,7 +283,7 @@ void main() {
       final c = CsvAccountingConnector.parse(fixture('export_dot.csv'))
           .connector!;
       final txs = await c.listTransactions();
-      expect(() => txs.clear(), throwsUnsupportedError);
+      expect(txs.clear, throwsUnsupportedError);
       expect(await c.listTransactions(), hasLength(4));
     });
 
