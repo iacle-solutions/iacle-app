@@ -185,8 +185,29 @@ What the business-data backup checks today, stated plainly:
   treat the backup as restore-tested. Making this flag report a runtime restore
   drill would need an admin-only, opt-in drill into a scratch database; that is
   not built and needs an owner decision.
-- The status response does not show host or network identity. That is held back
-  until the owner decides what may be shown.
+- Neither the status response nor the app shows an address (no IP, MAC, host
+  name or port). This is an owner decision for the whole IT section.
+
+## IT section in the app
+
+The Admin Center has an **IT** tab (`lib/screens/admin/backups_tab.dart`) with
+two cards. Both are read-only apart from the machine label.
+
+- **Backups** (`lib/widgets/admin/backup_status_card.dart`): reads
+  `GET /backup-recovery/backup/status` (admin-only, so a non-admin sees a
+  "not allowed" message, and a request to a non-local host needs the Cloud
+  services switch). The front door shows restore ready, last backup age and the
+  last verification result; retention, app version, environment and the last
+  attempt are behind "Show details". It never starts a backup, verification or
+  restore. It says plainly that no trial restore has been run.
+- **This machine** (`lib/widgets/admin/machine_info_card.dart`): a label the
+  user chooses, the role ("Hub" on desktop builds; "Not available in this
+  version" elsewhere) and the health of the local router (running, not running,
+  or "Not available in this version" when the app cannot tell). The label is
+  stored on this device only (`it_machine_label`, local preferences) and is
+  never sent anywhere. A label that reads as an address is refused. Only this
+  machine is shown; a view of the customer's other machines and the status of
+  the relay are not built yet and depend on later hub work.
 
 The agent backup is described in
 [Local agent data export and deletion](../../user-guide/LOCAL_DATA_EXPORT_DELETION.md#agent-backup-agent-state-only).
@@ -217,6 +238,63 @@ RESTORE_ROUNDTRIP=1 DB_HOST=127.0.0.1 DB_PORT=5432 DB_USER=postgres \
 The `pg_dump` and `psql` major version must match the server's (CI uses 17,
 the version in `docker-compose.yml`). Without `RESTORE_ROUNDTRIP=1` the test
 fails on purpose instead of being skipped.
+
+## Retention policy — local volume, no host-surviving destination
+
+**Status on 2026-12-02: no backup destination that survives the host exists.**
+`BACKUP_DIR` is `/app/backups`, a named Docker volume on the same VPS as the
+database. Losing the host loses the database and every "backup" with it.
+Dokploy's own Volume Backups cannot run either: they require an S3 destination
+and `GET /api/trpc/destination.all` returns `[]` on the production instance.
+`config/destinations.json` exists since #1409, but it ships a placeholder S3
+entry (`EXAMPLE_ACCESS_KEY`), not a configured destination.
+
+The rule below is in force for the local volume. On a host-surviving
+destination its effective date is the date the first backup verifies there — no
+planned date is written in advance (owner decision, 2026-12-02).
+
+### What the code does today
+
+`services/api-backend/services/backup-recovery-service.js`:
+
+- `BACKUP_RETENTION_DAYS` defaults to **30** (line 113-116), `MAX_BACKUPS` to
+  **10**. The 90-day figure this policy is written against is not configured
+  anywhere yet.
+- `_cleanupOldBackups()` (line 1072) keeps the newest backups still inside the
+  retention window, capped at `maxBackups`, **plus the newest verified backup
+  whatever its age**, and deletes everything else.
+- It runs from `createFullBackup()` (line 434) and on the scheduler
+  (`scheduleBackups()`, line 284), started in `server.js:824`.
+  `BACKUP_SCHEDULE_INTERVAL_MINUTES` defaults to **60**; `<= 0` disables it. An
+  idle deployment therefore still backs up and purges unless that variable says
+  not to.
+
+### The last verified backup is undeletable
+
+Closed by #1409: the keeper set always contains the newest verified backup, so
+a purge can no longer leave zero verified backups. Pinned by
+`test/api-backend/backup-cleanup-preserve-verified.test.js` and
+`test/api-backend/backup-scheduler.test.js`.
+
+### Verification procedure
+
+Run against a backup before treating it as one:
+
+1. `gzip -t <file>` — the archive decompresses.
+2. Count `CREATE TABLE` and `COPY` statements — on 2026-12-02 the production
+   dump had **83 and 83**.
+3. `verifyBackup(<id>)` returns `{ verified: true }` — the SHA-256 matches the
+   file on disk.
+4. Record the checksum next to the backup id.
+
+`verifyBackup` proves the file is intact; it does not prove the dump restores.
+Restoring is the round trip described above, and on this deployment it has
+never been done.
+
+### Responsible party
+
+Zoid runs the verification and records the result. Christopher approves the
+destination and the retention numbers, and reviews them at each release.
 
 ## Configuration
 

@@ -26,7 +26,7 @@ Les PME du Québec. D'abord en Estrie, puis plus loin au Québec, surtout les PM
 | --- | --- | --- |
 | **Clavardage** | Une conversation directe avec l'agent, sur le poste | Base |
 | **Lecture d'écran et OCR** | Compréhension de l'écran, avec permission explicite | Base |
-| **Actions sur le poste** | Applications, fenêtres, clavier et fichiers, une permission à la fois | Base |
+| **Actions sur le poste** | Applications, fenêtres, clavier et fichiers, une permission à la fois | En développement (pas encore implémenté) |
 | **Voix** | Conversation naturelle en parallèle du texte | En développement |
 | **Avatar** | Présence et personnalité | Expérimental — en attente, hors de la v1 tant que les fonctions de base ne sont pas à 100 % |
 | **Compétences et sessions** | Outils, tâches planifiées, reprise de session | Base |

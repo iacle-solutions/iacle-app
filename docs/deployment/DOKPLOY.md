@@ -100,7 +100,7 @@ Unset variables render as empty strings. `IMAGE_TAG` renders as `latest`.
 
 ## GitHub Actions trigger
 
-Deploys run only through GitHub Actions. Pushing to `main` starts [Web Deploy](../operations/cicd/WEB_DEPLOY.md). [Backend Deploy](../../.github/workflows/deploy-backend.yml) follows on `workflow_run`.
+Deploys run only through GitHub Actions. Pushing a `v*` version tag starts [Web Deploy](../operations/cicd/WEB_DEPLOY.md) and [Backend Deploy](../../.github/workflows/deploy-backend.yml), each behind approval in the `production` environment. Pushing to `main` does not deploy. See [Deploy trigger chain](../operations/cicd/DEPLOY_TRIGGER_CHAIN.md).
 
 Each of those workflows has a `deploy_dokploy` job that calls `scripts/ci/trigger_dokploy_deploy.sh` ([#1056](https://github.com/pistisAI/pistisai-app/issues/1056)). The job runs after the image push and before the full-zone Cloudflare purge, so the purge waits until Dokploy has been asked to pull. This document describes that job.
 
@@ -113,6 +113,8 @@ Repository secrets:
 | `DOKPLOY_API_URL` | Optional. Dokploy API base URL, used to confirm the deploy after the webhook. |
 | `DOKPLOY_API_KEY` | Optional. API key for that confirmation. |
 | `DOKPLOY_WEB_APPLICATION_ID` | Optional. Dokploy id of the web Application. |
+| `CF_ACCESS_CLIENT_ID` | Optional. Cloudflare Access service token id. With `CF_ACCESS_CLIENT_SECRET`, sent as `CF-Access-Client-Id` / `CF-Access-Client-Secret` so CI can pass the Access login gate in front of the Dokploy host. Set both or neither. |
+| `CF_ACCESS_CLIENT_SECRET` | Optional. Cloudflare Access service token secret, paired with `CF_ACCESS_CLIENT_ID`. |
 | `DOKPLOY_BACKEND_COMPOSE_ID` | Optional. Dokploy id of the backend Compose service. |
 
 ### Fail-closed behaviour
@@ -145,3 +147,12 @@ After Dokploy marks the deploy healthy:
 4. Actions: `gh run list --workflow=deploy-web.yml --limit 3` and the same for `deploy-backend.yml`. Both the `deploy_dokploy` job and the purge job succeed once the secrets are configured. The job summary of `deploy_dokploy` carries the audit line.
 
 A registry pull error in the Dokploy logs means the GHCR credential is missing `read:packages`, or the image tag does not exist. A database error in the api-backend logs means `DB_HOST` / `DB_USER` / `DB_PASSWORD` / `DB_NAME` are empty or the database is not on `dokploy-network`.
+
+## Notifications
+
+Deploy, build-error and backup events post to the ops Slack channel. Dokploy's own `slack` channel needs an incoming webhook URL, which cannot be created from this repository, so the notification uses Dokploy's `custom` channel against a small relay on the host: [ops/dokploy-notify](../../ops/dokploy-notify/README.md). The relay authenticates the request by a secret path and posts to Slack with the bot token.
+
+Two things to keep in mind:
+
+- The custom payload carries no repo, commit, branch, duration or artifact list, and no backup size, age or location. Notifications render what Dokploy sends; anything more needs a Dokploy source change or a second data source.
+- The email channel has no SMTP credential in this project. Until one exists, Slack is the only notification channel.

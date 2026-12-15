@@ -7,11 +7,13 @@ import 'package:logging/logging.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import '../config/app_config.dart';
+import 'admin/admin_endpoint_resolver.dart';
 import 'agent_runtime/agent_runtime_client.dart';
 import 'agent_runtime/hermes_runtime_client.dart';
 import 'hermes/hermes_streaming_service.dart';
 import 'settings_preference_service.dart' as preferences;
 import 'streaming_service.dart';
+import 'package:pistisai/services/egress_guard.dart';
 
 final Logger _log = Logger('ConnectionManagerService');
 
@@ -68,6 +70,10 @@ class ConnectionManagerService extends ChangeNotifier {
   String? _configuredHermesUrl;
   String? _configuredHermesApiKey;
 
+  /// Hub or client, read from settings at initialize (defaults to hub).
+  preferences.AppRole _role = preferences.AppRole.hub;
+  preferences.AppRole get role => _role;
+
   /// When false, [initialize] skips auto-detection so unit tests can run
   /// without a live agent runtime on the host.
   final bool _autoDetectOnInitialize;
@@ -109,9 +115,51 @@ class ConnectionManagerService extends ChangeNotifier {
   String? _gatewayToken;
   String? get gatewayToken => _gatewayToken;
 
+  /// Resolver used by [loadGatewayToken] to find the admin endpoint that
+  /// serves `/api/gateway/token`. The same endpoint the Admin Center talks
+  /// to (#1580 — loopback first, fallback to the shipped Hermes discovery).
+  /// Falls back to a freshly-constructed resolver when none was injected,
+  /// so existing callers and tests keep working unchanged.
+  AdminEndpointResolver? _adminEndpointResolver;
+
+  /// Inject the resolver the locator built at startup, so [loadGatewayToken]
+  /// shares the same probe work as the Admin Center and the subagent
+  /// registry (#1580).
+  void setAdminEndpointResolver(AdminEndpointResolver resolver) {
+    _adminEndpointResolver = resolver;
+  }
+
   Future<void> loadGatewayToken() async {
+    // Resolve the admin endpoint instead of hardcoding 127.0.0.1:8080
+    // (#1580). When nothing answered anywhere, return without making a
+    // request and without logging — the gateway token is optional.
+    final resolver = _adminEndpointResolver;
+    AdminEndpointResolution resolution;
+    if (resolver != null) {
+      try {
+        resolution = await resolver.resolve();
+      } catch (e) {
+        debugPrint('Gateway token resolution failed: $e');
+        return;
+      }
+    } else {
+      resolution = const AdminEndpointResolution(
+        url: null,
+        isReachable: false,
+        source: AdminEndpointSource.none,
+      );
+    }
+
+    if (!resolution.isReachable) {
+      // Single debug line, never an error — the admin service is
+      // optional. (Not logged at all when loadGatewayToken was never
+      // called; this is the user-invoked path.)
+      return;
+    }
+
     try {
-      final url = Uri.parse('http://127.0.0.1:8080/api/gateway/token');
+      final url = Uri.parse('${resolution.url}/api/gateway/token');
+      EgressGuard.live.ensureAllowed(url);
       final client = HttpClient();
       final request = await client.getUrl(url);
       final response = await request.close();
@@ -278,6 +326,13 @@ class ConnectionManagerService extends ChangeNotifier {
 
   /// Probe for available agent runtimes in order of preference.
   Future<void> _autoDetectRuntime() async {
+    // A client machine dials its hub, never the co-resident Hermes port
+    // (#1490). Without this a secondary desktop still probes loopback :8642.
+    if (_role == preferences.AppRole.client) {
+      _log.info('Client role: skipping local Hermes auto-detection');
+      return;
+    }
+
     _log.info('Auto-detecting local agent runtimes...');
 
     // 1. Try the authenticated Hermes HTTP gateway. Chat must use the
@@ -574,6 +629,7 @@ class ConnectionManagerService extends ChangeNotifier {
     _configuredHermesUrl = await settings.getHermesUrl();
     _configuredHermesApiKey = await settings.getHermesApiKey();
     final hermesEnabled = await settings.isHermesEnabled();
+    _role = await settings.getAppRole() ?? preferences.AppRole.hub;
 
     if (configuredBackend == preferences.BackendType.hermes || hermesEnabled) {
       _currentBackend = BackendType.hermes;

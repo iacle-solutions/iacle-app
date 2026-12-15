@@ -53,9 +53,11 @@ class MessageContent extends StatelessWidget {
         if (message.isStreaming) const ToolApprovalCards(),
         // Calls refused without a person pressing Deny (#1188)
         ..._approvalNotices(context),
-        // Active agent indicator (tool running but no completed text yet)
-        if (isAgentRunning && !hasContent)
-          _buildAgentActivityIndicator(context),
+        // One status row for thinking and tool-running, same height in both.
+        // Shown only until the first content token: once text streams in the
+        // bubble grows by more than the row, so dropping it is not a jump.
+        if (!hasContent && (message.isStreaming || isAgentRunning))
+          _buildStatusSlot(context, toolCalls),
         if (hasContent)
           hasMarkdown
               ? _buildMarkdownContent(context, message.content)
@@ -79,8 +81,6 @@ class MessageContent extends StatelessWidget {
                   ),
             ),
           ),
-        if (message.isStreaming && !hasContent && !isAgentRunning)
-          _buildTypingIndicator(context),
       ],
     );
   }
@@ -92,6 +92,14 @@ class MessageContent extends StatelessWidget {
     final toolCalls = meta['tool_calls'];
     if (toolCalls is! List) return [];
     return toolCalls.cast<Map<String, dynamic>>();
+  }
+
+  /// Mounts the tool-call surface: one fixed-height summary row that expands
+  /// into the existing per-call cards on tap (#1559). The row is collapsed by
+  /// default so the chat does not paint every tool as its own bordered card.
+  Widget _buildToolCalls(
+      BuildContext context, List<Map<String, dynamic>> toolCalls) {
+    return _ToolCallsSection(toolCalls: toolCalls);
   }
 
   List<Widget> _approvalNotices(BuildContext context) {
@@ -142,161 +150,6 @@ class MessageContent extends StatelessWidget {
         content.contains('[') && content.contains('](') ||
         content.contains('* ') ||
         content.contains('![');
-  }
-
-  // ---------------------------------------------------------------------------
-  // Tool calls UI
-  // ---------------------------------------------------------------------------
-
-  Widget _buildToolCalls(
-      BuildContext context, List<Map<String, dynamic>> toolCalls) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const SizedBox(height: 4),
-        ...toolCalls.map((tc) => _buildToolCallCard(context, tc)),
-        const SizedBox(height: 8),
-      ],
-    );
-  }
-
-  Widget _buildToolCallCard(BuildContext context, Map<String, dynamic> tc) {
-    final name = tc['name'] as String? ?? 'unknown';
-    final preview = tc['preview'] as String?;
-    final isCompleted = tc['isCompleted'] as bool? ?? false;
-    final isError = tc['isError'] as bool? ?? false;
-    final duration = tc['duration'] as double? ?? 0.0;
-    final emoji = tc['emoji'] as String? ?? '🔧';
-
-    // Color coding
-    Color borderColor;
-    Color backgroundColor;
-    Widget trailing;
-
-    if (isError) {
-      borderColor = AppTheme.colorsOf(context).danger.withValues(alpha: 0.5);
-      backgroundColor =
-          AppTheme.colorsOf(context).danger.withValues(alpha: 0.05);
-      trailing = Icon(Icons.error_outline,
-          size: 14, color: AppTheme.colorsOf(context).danger);
-    } else if (!isCompleted) {
-      // Still running — pulsing indicator
-      borderColor = AppTheme.colorsOf(context).primary.withValues(alpha: 0.5);
-      backgroundColor =
-          AppTheme.colorsOf(context).primary.withValues(alpha: 0.05);
-      trailing = SizedBox(
-        width: 14,
-        height: 14,
-        child: CircularProgressIndicator(
-          strokeWidth: 2,
-          valueColor:
-              AlwaysStoppedAnimation<Color>(AppTheme.colorsOf(context).primary),
-        ),
-      );
-    } else {
-      borderColor = AppTheme.colorsOf(context).secondary.withValues(alpha: 0.3);
-      backgroundColor =
-          AppTheme.colorsOf(context).textColor.withValues(alpha: 0.03);
-      trailing = Icon(Icons.check_circle_outline,
-          size: 14, color: AppTheme.colorsOf(context).success);
-    }
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 4),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: backgroundColor,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: borderColor, width: 1),
-      ),
-      child: Row(
-        children: [
-          Text(emoji, style: const TextStyle(fontSize: 14)),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Text(
-                      name,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: AppTheme.colorsOf(context).textColor,
-                            fontWeight: FontWeight.w600,
-                            fontFamily: 'monospace',
-                            fontSize: 11,
-                          ),
-                    ),
-                    if (isCompleted && duration > 0) ...[
-                      const SizedBox(width: 8),
-                      Text(
-                        '${duration.toStringAsFixed(1)}s',
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: AppTheme.colorsOf(context).textColorLight,
-                              fontSize: 10,
-                            ),
-                      ),
-                    ],
-                  ],
-                ),
-                if (preview != null && preview.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2),
-                    child: Text(
-                      preview,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: AppTheme.colorsOf(context).textColorLight,
-                            fontSize: 11,
-                          ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 6),
-          trailing,
-        ],
-      ),
-    );
-  }
-
-  Widget _buildAgentActivityIndicator(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: AppTheme.colorsOf(context).primary.withValues(alpha: 0.05),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(
-          color: AppTheme.colorsOf(context).primary.withValues(alpha: 0.3),
-        ),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          SizedBox(
-            width: 14,
-            height: 14,
-            child: CircularProgressIndicator(
-              strokeWidth: 2,
-              valueColor: AlwaysStoppedAnimation<Color>(
-                  AppTheme.colorsOf(context).primary),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Text(
-            'Agent working...',
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: AppTheme.colorsOf(context).primary,
-                  fontStyle: FontStyle.italic,
-                ),
-          ),
-        ],
-      ),
-    );
   }
 
   // ---------------------------------------------------------------------------
@@ -462,31 +315,299 @@ class MessageContent extends StatelessWidget {
   }
 
   // ---------------------------------------------------------------------------
-  // Typing indicator
+  // Status row (thinking / tool running)
   // ---------------------------------------------------------------------------
 
-  Widget _buildTypingIndicator(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        SizedBox(
-          width: 16,
-          height: 16,
-          child: CircularProgressIndicator(
-            strokeWidth: 2,
-            valueColor: AlwaysStoppedAnimation<Color>(
-                AppTheme.colorsOf(context).primary),
+  /// Fixed height of the status row. Thinking and tool-running share it so the
+  /// bubble never resizes when the label swaps.
+  static const double statusRowHeight = 24;
+
+  /// Name of the tool still running, from the `tool_calls` metadata that
+  /// StreamingChatService writes, or null when none is active.
+  String? _runningToolName(List<Map<String, dynamic>> toolCalls) {
+    for (final tc in toolCalls.reversed) {
+      if (tc['isCompleted'] == true) continue;
+      final name = tc['name'];
+      if (name is String && name.isNotEmpty) return name;
+    }
+    return null;
+  }
+
+  Widget _buildStatusSlot(
+    BuildContext context,
+    List<Map<String, dynamic>> toolCalls,
+  ) {
+    final colors = AppTheme.colorsOf(context);
+    final label =
+        _runningToolName(toolCalls) ??
+        AppLocalizations.of(context).chatThinking;
+    return SizedBox(
+      key: const ValueKey<String>('message-status-row'),
+      height: statusRowHeight,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(
+            width: 16,
+            height: 16,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              valueColor: AlwaysStoppedAnimation<Color>(colors.primary),
+            ),
           ),
-        ),
-        SizedBox(width: AppTheme.spacingS),
-        Text(
-          'Thinking...',
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: AppTheme.colorsOf(context).textColorLight,
+          SizedBox(width: AppTheme.spacingS),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: colors.textColorLight,
                 fontStyle: FontStyle.italic,
               ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Renders one tool-call card with state colour, name, preview and trailing
+/// icon. Reused by [_ToolCallsSection] when expanded.
+Widget _buildToolCallCard(BuildContext context, Map<String, dynamic> tc) {
+  final name = tc['name'] as String? ?? 'unknown';
+  final preview = tc['preview'] as String?;
+  final isCompleted = tc['isCompleted'] as bool? ?? false;
+  final isError = tc['isError'] as bool? ?? false;
+  final duration = tc['duration'] as double? ?? 0.0;
+  final emoji = tc['emoji'] as String? ?? '🔧';
+
+  // Color coding
+  Color borderColor;
+  Color backgroundColor;
+  Widget trailing;
+
+  if (isError) {
+    borderColor = AppTheme.colorsOf(context).danger.withValues(alpha: 0.5);
+    backgroundColor =
+        AppTheme.colorsOf(context).danger.withValues(alpha: 0.05);
+    trailing = Icon(Icons.error_outline,
+        size: 14, color: AppTheme.colorsOf(context).danger);
+  } else if (!isCompleted) {
+    // Still running — pulsing indicator
+    borderColor = AppTheme.colorsOf(context).primary.withValues(alpha: 0.5);
+    backgroundColor =
+        AppTheme.colorsOf(context).primary.withValues(alpha: 0.05);
+    trailing = SizedBox(
+      width: 14,
+      height: 14,
+      child: CircularProgressIndicator(
+        strokeWidth: 2,
+        valueColor:
+            AlwaysStoppedAnimation<Color>(AppTheme.colorsOf(context).primary),
+      ),
+    );
+  } else {
+    borderColor = AppTheme.colorsOf(context).secondary.withValues(alpha: 0.3);
+    backgroundColor =
+        AppTheme.colorsOf(context).textColor.withValues(alpha: 0.03);
+    trailing = Icon(Icons.check_circle_outline,
+        size: 14, color: AppTheme.colorsOf(context).success);
+  }
+
+  return Container(
+    margin: const EdgeInsets.only(bottom: 4),
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+    decoration: BoxDecoration(
+      color: backgroundColor,
+      borderRadius: BorderRadius.circular(8),
+      border: Border.all(color: borderColor, width: 1),
+    ),
+    child: Row(
+      children: [
+        Text(emoji, style: const TextStyle(fontSize: 14)),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Text(
+                    name,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: AppTheme.colorsOf(context).textColor,
+                          fontWeight: FontWeight.w600,
+                          fontFamily: 'monospace',
+                          fontSize: 11,
+                        ),
+                  ),
+                  if (isCompleted && duration > 0) ...[
+                    const SizedBox(width: 8),
+                    Text(
+                      '${duration.toStringAsFixed(1)}s',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: AppTheme.colorsOf(context).textColorLight,
+                            fontSize: 10,
+                          ),
+                    ),
+                  ],
+                ],
+              ),
+              if (preview != null && preview.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Text(
+                    preview,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: AppTheme.colorsOf(context).textColorLight,
+                          fontSize: 11,
+                        ),
+                  ),
+                ),
+            ],
+          ),
         ),
+        const SizedBox(width: 6),
+        trailing,
       ],
+    ),
+  );
+}
+
+/// Owns the collapsed/expanded state for the assistant bubble's tool-call
+/// surface (#1559). While collapsed it renders one fixed-height summary row;
+/// when expanded it appends the per-call [_buildToolCallCard] widgets.
+class _ToolCallsSection extends StatefulWidget {
+  final List<Map<String, dynamic>> toolCalls;
+
+  const _ToolCallsSection({required this.toolCalls});
+
+  @override
+  State<_ToolCallsSection> createState() => _ToolCallsSectionState();
+}
+
+class _ToolCallsSectionState extends State<_ToolCallsSection> {
+  bool _expanded = false;
+
+  void _toggle() => setState(() => _expanded = !_expanded);
+
+  @override
+  Widget build(BuildContext context) {
+    if (_expanded) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _ToolCallsSummaryRow(
+            toolCalls: widget.toolCalls,
+            expanded: true,
+            onToggle: _toggle,
+          ),
+          const SizedBox(height: 4),
+          ...widget.toolCalls.map((tc) => _buildToolCallCard(context, tc)),
+          const SizedBox(height: 8),
+        ],
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 4, bottom: 8),
+      child: _ToolCallsSummaryRow(
+        toolCalls: widget.toolCalls,
+        expanded: false,
+        onToggle: _toggle,
+      ),
+    );
+  }
+}
+
+/// Single-row summary for the tool-call surface. Matches the height and
+/// layout shape of the streaming status row so the bubble cannot jump
+/// (#1547, #1548). Tapping the row toggles expand/collapse.
+class _ToolCallsSummaryRow extends StatelessWidget {
+  final List<Map<String, dynamic>> toolCalls;
+  final bool expanded;
+  final VoidCallback onToggle;
+
+  const _ToolCallsSummaryRow({
+    required this.toolCalls,
+    required this.expanded,
+    required this.onToggle,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppTheme.colorsOf(context);
+    final l10n = AppLocalizations.of(context);
+
+    var errorCount = 0;
+    Map<String, dynamic>? running;
+    for (final tc in toolCalls.reversed) {
+      if (tc['isCompleted'] == true) continue;
+      final name = tc['name'];
+      if (name is String && name.isNotEmpty) {
+        running = tc;
+        break;
+      }
+    }
+    for (final tc in toolCalls) {
+      if (tc['isError'] == true) errorCount++;
+    }
+    final hasError = errorCount > 0;
+    final iconColor = hasError ? colors.danger : colors.textColorLight;
+    final labelStyle = Theme.of(context).textTheme.bodyMedium?.copyWith(
+          color: iconColor,
+          fontStyle: FontStyle.italic,
+        );
+
+    final Widget label;
+    if (running != null) {
+      final name = (running['name'] as String?) ?? '';
+      label = Text(
+        l10n.toolCallsRunning(name),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: labelStyle,
+      );
+    } else if (hasError) {
+      label = Text(
+        '${l10n.toolCallsCount(toolCalls.length)} '
+        '${l10n.toolCallsFailures(errorCount)}',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: labelStyle,
+      );
+    } else {
+      label = Text(
+        l10n.toolCallsCount(toolCalls.length),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: labelStyle,
+      );
+    }
+
+    return SizedBox(
+      key: const ValueKey<String>('message-tool-calls-row'),
+      height: MessageContent.statusRowHeight,
+      width: double.infinity,
+      child: InkWell(
+        onTap: onToggle,
+        child: Row(
+          children: [
+            Icon(Icons.handyman_outlined, size: 16, color: iconColor),
+            const SizedBox(width: AppTheme.spacingS),
+            Flexible(child: label),
+            const SizedBox(width: AppTheme.spacingS),
+            Icon(
+              expanded ? Icons.expand_less : Icons.expand_more,
+              size: 18,
+              color: iconColor,
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

@@ -39,6 +39,11 @@ jobs:
       - name: "📦 flutter pub get"
         run: flutter pub get
 
+      # A transient egress error while the sqlite3 build hook downloads its
+      # prebuilt SQLite library fails the job, and the hook does not retry
+      # (#1303). Restore the verified download instead of fetching it again.
+      - uses: ./.github/actions/sqlite3-prebuilt-cache
+
       # Same as test.yml: install the native deps the linux_native_deps build
       # hook would otherwise install silently inside the first `dart run`.
       - name: "📦 Native build deps (for build hooks)"
@@ -66,7 +71,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7
         with:
           node-version-file: .nvmrc
 
@@ -84,7 +89,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7
         with:
           node-version-file: .nvmrc
 
@@ -131,3 +136,17 @@ jobs:
       - name: "🧪 openclaw personality skill"
         working-directory: services/openclaw-skills/pistisai
         run: npm test
+
+  known-failures:
+    name: "📋 Known-failure register"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+
+      # Every entry needs an owner and an expiry that has not passed. The
+      # nightly full run (nightly-full.yml) compares the whole Jest run to the
+      # same file; this job only keeps a PR from adding an expired row.
+      - name: "📋 Validate owner, dates and expiry"
+        run: python3 scripts/ci/check_known_failures.py --register test/known-failures.json

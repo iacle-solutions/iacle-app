@@ -170,15 +170,87 @@ class BrandConfig {
   final String appstreamDescription;
   final String developerName;
 
-  /// Optional Markdown source for the privacy page. When empty, the bake
-  /// falls back to the upstream English template (`privacy_en.html`).
-  /// Mirrors the upstream Pistisai pattern so a whitelabel that locks a
-  /// non-English locale can ship legal text in its own language.
+  /// Optional Markdown body for the brand's `web/privacy.html`. When empty,
+  /// the bake falls back to the upstream English template so the upstream
+  /// build is unchanged. Rendered with `package:markdown` and substituted
+  /// into the page shell.
   final String privacyBody;
 
-  /// Optional Markdown source for the terms page. Same fallback rule as
-  /// [privacyBody] — empty falls back to the upstream English template.
+  /// Optional Markdown body for the brand's `web/terms.html`. Same fallback
+  /// rule as [privacyBody].
   final String termsBody;
+
+  /// Returns a copy with the given fields replaced. Convenience for tests
+  /// and for one-off brand variants; production code reads fields directly.
+  BrandConfig copyWith({
+    String? defaultLocale,
+    bool? lockLocale,
+    String? privacyBody,
+    String? termsBody,
+  }) {
+    return BrandConfig(
+      id: id,
+      productName: productName,
+      shortName: shortName,
+      companyName: companyName,
+      tagline: tagline,
+      supportEmail: supportEmail,
+      supportUrl: supportUrl,
+      privacyEmail: privacyEmail,
+      websiteDomain: websiteDomain,
+      websiteUrl: websiteUrl,
+      appUrl: appUrl,
+      apiBaseUrl: apiBaseUrl,
+      wsEndpoint: wsEndpoint,
+      tunnelSshUrl: tunnelSshUrl,
+      streamingBaseUrl: streamingBaseUrl,
+      adminCenterUrl: adminCenterUrl,
+      urlScheme: urlScheme,
+      accessTeamDomain: accessTeamDomain,
+      accessAud: accessAud,
+      defaultLocale: defaultLocale ?? this.defaultLocale,
+      lockLocale: lockLocale ?? this.lockLocale,
+      logoAsset: logoAsset,
+      logoSizeVariants: logoSizeVariants,
+      iconAsset: iconAsset,
+      wordmark: wordmark,
+      greekWordmark: greekWordmark,
+      primaryArgb: primaryArgb,
+      secondaryArgb: secondaryArgb,
+      accentArgb: accentArgb,
+      backgroundArgb: backgroundArgb,
+      textArgb: textArgb,
+      appId: appId,
+      bundleId: bundleId,
+      linuxApplicationId: linuxApplicationId,
+      executableName: executableName,
+      windowTitle: windowTitle,
+      aboutText: aboutText,
+      closingLine: closingLine,
+      legalLine: legalLine,
+      copyright: copyright,
+      windowsCopyright: windowsCopyright,
+      fileDescription: fileDescription,
+      repositoryUrl: repositoryUrl,
+      repositoryLabel: repositoryLabel,
+      docsUrl: docsUrl,
+      releasesUrl: releasesUrl,
+      artifactPrefix: artifactPrefix,
+      accentLabel: accentLabel,
+      packageTitle: packageTitle,
+      packageBlurb: packageBlurb,
+      footerMotto: footerMotto,
+      webTitle: webTitle,
+      webDescription: webDescription,
+      socialDescription: socialDescription,
+      manifestDescription: manifestDescription,
+      appstreamSummary: appstreamSummary,
+      appstreamDescription: appstreamDescription,
+      developerName: developerName,
+      privacyBody: privacyBody ?? this.privacyBody,
+      termsBody: termsBody ?? this.termsBody,
+    );
+  }
 
   /// `#rrggbb` lowercase, matching the committed web files for the default brand.
   String get backgroundHex =>

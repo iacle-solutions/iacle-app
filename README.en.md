@@ -22,7 +22,7 @@ Québec SMEs, starting in Estrie and then across the province, especially regula
 | --- | --- |
 | Chat, skills, sessions, scheduled tasks | Core |
 | Screen reading and OCR with explicit consent | Core |
-| Workstation actions, one permission at a time | Core |
+| Workstation actions, one permission at a time | In development (backends not implemented yet) |
 | Private device mesh | Core |
 | Voice | In development |
 | Avatar | Experimental and parked until core features work 100% |
