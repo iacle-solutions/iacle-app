@@ -1,0 +1,4 @@
+Date;Reference;Description;Account;Account Name;Debit;Credit;TPS;TVQ
+2026-01-15;JE-1;Fournitures de bureau;6100;Office expenses;100,00;;5,00;9,98
+2026-01-15;JE-1;Paiement;1000;Bank;;114,98;;
+2026-02-03;JE-2;Honoraires;4000;Revenue;;"1 000,00";50,00;99,75

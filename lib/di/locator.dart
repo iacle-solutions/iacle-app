@@ -30,6 +30,7 @@ import 'package:pistisai/services/tunnel_service.dart';
 import 'package:pistisai/services/tunnel/tunnel_config_manager.dart';
 import 'package:pistisai/services/unified_connection_service.dart';
 import 'package:pistisai/services/cloud_connector_service.dart';
+import 'package:pistisai/connectors/accounting/accounting_csv_import_service.dart';
 import 'package:pistisai/connectors/connector_runtime.dart';
 import 'package:pistisai/connectors/connector_secure_storage.dart';
 import 'package:pistisai/connectors/imap/imap_connector_adapter.dart';
@@ -249,6 +250,12 @@ Future<void> setupCoreServices() async {
         ),
       );
     }
+
+    // Accounting CSV import (#62): read-only, no network, no credentials. It
+    // only parses text the person supplies, so it is safe on every platform.
+    serviceLocator.registerLazySingleton<AccountingCsvImportService>(
+      () => const AccountingCsvImportService(),
+    );
 
     // Local IMAP connector (#1124): desktop only. Lazy, so no storage is read
     // and no network is used until the person opens Connector Center and
