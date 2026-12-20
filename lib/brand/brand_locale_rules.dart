@@ -7,8 +7,10 @@
 /// bake can say it out loud instead of shipping it.
 library;
 
-/// Languages the bundled legal templates are written in.
-const Set<String> kLegalTemplateLocales = {'en'};
+/// Languages the legal page shell (title, description, heading, date line)
+/// is written in. The body comes from the brand (`privacy_body`, `terms_body`)
+/// or from the English fallback.
+const Set<String> kLegalTemplateLocales = {'en', 'fr'};
 
 /// Returns null when the brand's locked locale is covered by the legal
 /// templates, or a one-sentence warning when it is not.
@@ -26,7 +28,7 @@ String? legalLocaleWarning({
   if (language.isEmpty) return null;
   if (kLegalTemplateLocales.contains(language)) return null;
   return 'brand "$brandId" locks its locale to "$defaultLocale", but '
-      'web/privacy.html and web/terms.html are baked from the upstream English '
-      'templates: the published legal pages stay in English until the brand '
-      'supplies its own text.';
+      'web/privacy.html and web/terms.html have no page shell in that '
+      'language: their title, heading and date line stay in English until a '
+      'translation is added to legalChrome in tool/brand_emit.dart.';
 }

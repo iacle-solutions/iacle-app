@@ -39,26 +39,37 @@ void main() {
       );
     });
 
-    test('warns when a locked locale has no legal template', () {
+    test('is silent for French, which the page shell covers (#84)', () {
+      expect(
+        legalLocaleWarning(
+          brandId: 'iacle',
+          defaultLocale: 'fr',
+          lockLocale: true,
+        ),
+        isNull,
+      );
+    });
+
+    test('warns when a locked locale has no legal page shell', () {
       final warning = legalLocaleWarning(
         brandId: 'iacle',
-        defaultLocale: 'fr',
+        defaultLocale: 'es',
         lockLocale: true,
       );
       expect(warning, isNotNull);
       expect(warning, contains('iacle'));
-      expect(warning, contains('fr'));
+      expect(warning, contains('es'));
       expect(warning, contains('privacy.html'));
       expect(warning, contains('English'));
     });
 
-    test('reads the language out of a regional French locale', () {
+    test('reads the language out of a regional locale', () {
       final warning = legalLocaleWarning(
         brandId: 'iacle',
-        defaultLocale: 'fr-CA',
+        defaultLocale: 'es-MX',
         lockLocale: true,
       );
-      expect(warning, contains('fr-CA'));
+      expect(warning, contains('es-MX'));
     });
   });
 }
