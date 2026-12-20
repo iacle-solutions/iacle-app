@@ -3,7 +3,7 @@ description: Local-first agent companion for Hermes and compatible agent runtime
 publish_to: none
 homepage: https://iacle.app
 repository: https://github.com/iacle-solutions/iacle-app
-version: 1.6.36+244
+version: 1.6.53+773
 
 environment:
   sdk: ">=3.13.0 <4.0.0"
