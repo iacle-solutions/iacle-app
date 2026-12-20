@@ -59,8 +59,6 @@ appstream_summary: "Assistant local pour les entreprises du Québec"
 appstream_description: "IAClé est un assistant local d'abord. L'agent tourne sur un ordinateur chez le client. L'audit vérifie si cet ordinateur peut l'héberger."
 developer_name: IAClé
 privacy_body: |
-  # Politique de confidentialité
-
   IAClé (« IAClé », « nous », « notre » ou « nos ») est un compagnon d'intelligence artificielle local d'abord pour ordinateur de bureau et le Web. La présente Politique de confidentialité explique quels renseignements nous recueillons, comment nous les utilisons et les choix qui s'offrent à vous. IAClé est conçu pour garder vos données sur votre propre appareil par défaut; les fonctions infonuagiques sont optionnelles et ne s'activent que lorsque vous les activez explicitement.
 
   > **En un mot : local d'abord.** Vos conversations, votre mémoire (« cerveau local ») et vos paramètres sont conservés dans une base de données sur votre propre machine. Nous ne vendons pas vos données, nous ne les utilisons pas à des fins publicitaires et nous ne les exploitons pas pour entraîner des modèles. Lorsque vous choisissez de vous connecter ou d'activer les services infonuagiques, un ensemble limité de renseignements est traité comme décrit ci-dessous. L'historique de clavardage n'est téléversé que lorsque les Services infonuagiques sont activés, y compris dans l'application Web (section 2.2).
@@ -234,8 +232,6 @@ privacy_body: |
   Si vous avez des questions ou des demandes concernant la présente Politique de confidentialité ou vos données, communiquez avec nous à [{{privacy_email}}](mailto:{{privacy_email}}). Vous pouvez aussi joindre le projet à [{{repository_link}}]({{repository_url}}).
 
 terms_body: |
-  # Conditions d'utilisation
-
   ## 1. Acceptation des conditions
 
   En accédant à IAClé (« le Service ») ou en l'utilisant, vous acceptez d'être lié par les présentes Conditions d'utilisation. Si vous n'êtes pas d'accord, n'utilisez pas le Service.

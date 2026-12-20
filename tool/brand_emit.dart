@@ -83,6 +83,26 @@ void writeBrand(String root, BrandConfig brand) {
     repoRoot: root,
   );
   _patch(
+    '$root/macos/Runner/Configs/AppInfo.xcconfig',
+    (source) => applyMacAppInfo(source, brand),
+    repoRoot: root,
+  );
+  _patch(
+    '$root/macos/Runner.xcodeproj/project.pbxproj',
+    (source) => applyMacProject(source, brand),
+    repoRoot: root,
+  );
+  _patch(
+    '$root/macos/Runner.xcodeproj/xcshareddata/xcschemes/Runner.xcscheme',
+    (source) => applyMacScheme(source, brand),
+    repoRoot: root,
+  );
+  _patch(
+    '$root/windows/register_scheme.reg',
+    (source) => applyWindowsSchemeReg(source, brand),
+    repoRoot: root,
+  );
+  _patch(
     '$root/scripts/packaging/installer-template.sh',
     (source) => applyInstallerTemplate(source, brand),
     repoRoot: root,
@@ -325,9 +345,52 @@ String renderLegalPage(
   final shell = File('$root/${kind.shellFile}').readAsStringSync();
   final bodyHtml = _renderLegalBody(root, kind: kind, brand: brand);
   final htmlLang = brand.defaultLocale.isEmpty ? 'en' : brand.defaultLocale;
-  return renderTemplate(shell, brand)
+  var framed = shell;
+  for (final entry in legalChrome(kind, htmlLang).entries) {
+    framed = framed.replaceAll('{{${entry.key}}}', entry.value);
+  }
+  return renderTemplate(framed, brand)
       .replaceAll('{{${kind.bodyToken}}}', bodyHtml)
       .replaceFirst('{{html_lang}}', htmlLang);
+}
+
+/// Title, description, heading and date line around a legal page body, in the
+/// page language (#84). The strings may use `{{product_name}}`. Languages
+/// without an entry fall back to English; [legalLocaleWarning] reports them.
+Map<String, String> legalChrome(LegalPageKind kind, String locale) {
+  final language = locale.split(RegExp(r'[_-]')).first.toLowerCase();
+  final fr = language == 'fr';
+  return switch (kind) {
+    LegalPageKind.privacy =>
+      fr
+          ? {
+              'legal_title': 'Politique de confidentialité — {{product_name}}',
+              'legal_description': 'Politique de confidentialité de {{product_name}} : comment {{product_name}} traite vos données, y compris les renseignements de compte utilisés pour la connexion. Local d\'abord par conception.',
+              'legal_heading': 'Politique de confidentialité',
+              'legal_dates': 'Dernière mise à jour : 4 décembre 2026 &middot; En vigueur : 4 décembre 2026',
+            }
+          : {
+              'legal_title': 'Privacy Policy — {{product_name}}',
+              'legal_description': '{{product_name}} Privacy Policy — how {{product_name}} handles your data, including account information used for sign-in. Local-first by design.',
+              'legal_heading': 'Privacy Policy',
+              'legal_dates': 'Last updated: 4 December 2026 &middot; Effective: 4 December 2026',
+            },
+    LegalPageKind.terms =>
+      fr
+          ? {
+              'legal_title': 'Conditions d\'utilisation — {{product_name}}',
+              'legal_description':
+                  'Conditions d\'utilisation de {{product_name}}.',
+              'legal_heading': 'Conditions d\'utilisation',
+              'legal_dates': 'Dernière mise à jour : 4 septembre 2026',
+            }
+          : {
+              'legal_title': 'Terms of Service — {{product_name}}',
+              'legal_description': 'Terms of Service for {{product_name}}.',
+              'legal_heading': 'Terms of Service',
+              'legal_dates': 'Last updated: September 4, 2026',
+            },
+  };
 }
 
 String _renderLegalBody(
@@ -735,6 +798,21 @@ String applyMetainfo(String source, BrandConfig brand) {
     RegExp(r'<developer_name>[^<]*</developer_name>'),
     '<developer_name>${_xml(brand.developerName)}</developer_name>',
   );
+  // Project links follow the brand repository (#84). Upstream keeps its own
+  // links because they are derived from its own repository_url.
+  final repo = brand.repositoryUrl.replaceAll(RegExp(r'/+$'), '');
+  out = out.replaceFirst(
+    RegExp(r'<url type="homepage">[^<]*</url>'),
+    '<url type="homepage">${_xml(repo)}</url>',
+  );
+  out = out.replaceFirst(
+    RegExp(r'<url type="bugtracker">[^<]*</url>'),
+    '<url type="bugtracker">${_xml('$repo/issues')}</url>',
+  );
+  out = out.replaceFirst(
+    RegExp(r'<url type="help">[^<]*</url>'),
+    '<url type="help">${_xml('$repo/blob/main/README.md')}</url>',
+  );
   out = out.replaceFirstMapped(RegExp(r'(<description>\s*<p>)([\s\S]*?)(</p>)'), (
     match,
   ) {
@@ -748,6 +826,47 @@ String applyMetainfo(String source, BrandConfig brand) {
     return '${match.group(1)}\n      ${_xml(brand.appstreamDescription)}\n    ${match.group(3)}';
   });
   return out;
+}
+
+/// macOS bundle id (#84). Safe to run twice.
+String applyMacAppInfo(String source, BrandConfig brand) {
+  return source.replaceAll(
+    RegExp(r'^PRODUCT_BUNDLE_IDENTIFIER = .*$', multiLine: true),
+    'PRODUCT_BUNDLE_IDENTIFIER = ${brand.bundleId}',
+  );
+}
+
+/// Rewrite the upstream bundle id, `.app` product and executable in the macOS
+/// project. The source is the tracked upstream file (see [_patch]).
+String applyMacProject(String source, BrandConfig brand) {
+  return source
+      .replaceAll('app.pistisai.pistisai', brand.bundleId)
+      .replaceAll('Pistisai.app', '${brand.productName}.app')
+      .replaceAll('/pistisai"', '/${brand.executableName}"');
+}
+
+/// Point the shared Runner scheme at the brand's `.app` (#84).
+String applyMacScheme(String source, BrandConfig brand) {
+  return source.replaceAll('pistisai.app', '${brand.executableName}.app');
+}
+
+/// Registry helper for the custom URL scheme. The class key must equal the
+/// scheme, so it follows `url_scheme`, and the icon and command follow the
+/// brand binary (#84).
+String applyWindowsSchemeReg(String source, BrandConfig brand) {
+  return source
+      .replaceAllMapped(
+        RegExp(r'(Software\\Classes\\)[^\\\]]+'),
+        (m) => '${m.group(1)}${brand.urlScheme}',
+      )
+      .replaceAll(
+        RegExp(r'URL:[^"]*Protocol'),
+        'URL:${brand.productName} Protocol',
+      )
+      .replaceAll(
+        RegExp(r'[A-Za-z0-9_-]+\.exe'),
+        '${brand.executableName}.exe',
+      );
 }
 
 String _repositoryLink(BrandConfig brand) {

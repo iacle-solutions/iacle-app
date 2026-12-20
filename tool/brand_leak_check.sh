@@ -12,7 +12,30 @@
 # Allowed on purpose: the lowercase Dart package / Hermes plugin id
 # `pistisai`, the Windows binary name `Pistisai.exe` (not renamed yet), and the
 # upstream licence text in NOTICES.
+#
+#   tool/brand_leak_check.sh --native
+#
+# After a bake, also fails when the native metadata that the bake patches
+# (AppStream, macOS project, Windows scheme helper) still names the upstream.
 set -euo pipefail
+
+if [ "${1:-}" = "--native" ]; then
+  files=(
+    linux/com.Pistisai.Pistisai.metainfo.xml
+    macos/Runner/Configs/AppInfo.xcconfig
+    macos/Runner.xcodeproj/project.pbxproj
+    macos/Runner.xcodeproj/xcshareddata/xcschemes/Runner.xcscheme
+    windows/register_scheme.reg
+  )
+  hits="$(grep -nEi 'pistisai' "${files[@]}" || true)"
+  if [ -n "$hits" ]; then
+    echo "::error::Baked native files still carry the upstream identity:"
+    echo "$hits" | cut -c1-200 | head -20
+    exit 1
+  fi
+  echo "No upstream identity in the baked native files."
+  exit 0
+fi
 
 DIR="${1:-build/web}"
 if [ ! -f "$DIR/main.dart.js" ]; then
