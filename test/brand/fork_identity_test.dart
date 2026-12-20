@@ -139,6 +139,13 @@ void main() {
       );
     });
 
+    test('each French legal page has exactly one <h1>', () {
+      for (final kind in LegalPageKind.values) {
+        final html = renderLegalPage('.', kind: kind, brand: iacle);
+        expect(RegExp(r'<h1[ >]').allMatches(html).length, 1, reason: '$kind');
+      }
+    });
+
     test('English brand keeps the English chrome', () {
       final html = renderLegalPage(
         '.',
