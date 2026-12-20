@@ -1560,7 +1560,7 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get instancesHermesTitle => '🦞 Agent Hermes';
+  String get instancesHermesTitle => 'Agent Hermes';
 
   @override
   String get instancesHermesActive =>
@@ -2881,6 +2881,16 @@ class AppLocalizationsFr extends AppLocalizations {
   String get debugAuto => 'automatique';
 
   @override
+  String get debugSettings => 'Paramètres de débogage';
+
+  @override
+  String get debugExportLogs => 'Exporter les journaux';
+
+  @override
+  String get debugExportLogsDescription =>
+      'Exporter les journaux d\'application et les diagnostics pour le dépannage';
+
+  @override
   String wizardStepOf(int current, int total) {
     return 'Étape $current sur $total';
   }
@@ -3965,6 +3975,36 @@ class AppLocalizationsFr extends AppLocalizations {
   String get chatReplyStopped => 'Arrêtée';
 
   @override
+  String get chatThinking => 'Réflexion…';
+
+  @override
+  String toolCallsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count appels d\'outils',
+      one: '1 appel d\'outil',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String toolCallsRunning(String tool) {
+    return 'Exécution de $tool…';
+  }
+
+  @override
+  String toolCallsFailures(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '($count échecs)',
+      one: '(1 échec)',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get sessionsTabAgents => 'Sessions d\'agent';
 
   @override
@@ -4297,52 +4337,52 @@ class AppLocalizationsFr extends AppLocalizations {
   String get emailTriageTitle => 'Tri des courriels';
 
   @override
-  String emailTriageUnavailable(String product) {
-    return 'Le tri des courriels ne s\'exécute pas encore. Connecter une boîte courriel permet seulement à $product de la lire sur demande : aucun courriel n\'est lu ni classé tant que le tri n\'est pas activé dans une prochaine mise à jour.';
+  String emailTriageIntro(String product) {
+    return 'Classez, sur demande, les derniers messages de votre boîte courriel connectée en urgent, courant ou pourriel. $product ne fait que les lire : votre boîte n\'est pas modifiée et rien n\'est envoyé. Les messages sont classés sur cet ordinateur et les résultats y restent.';
   }
 
   @override
-  String get emailTriageSlackToggle =>
-      'Publier les résultats du tri dans Slack';
+  String get emailTriageRunButton => 'Trier la boîte maintenant';
 
   @override
-  String get emailTriageSlackOffHint =>
-      'Désactivé par défaut. Tant que c\'est désactivé, rien n\'est envoyé à Slack.';
+  String get emailTriageRunning => 'Tri en cours...';
 
   @override
-  String get emailTriageSlackNeedsWebhook =>
-      'Enregistrez une adresse de webhook Slack ci-dessous pour l\'activer.';
+  String get emailTriageReasonDesktopOnly =>
+      'Le tri n\'est offert que dans l\'application de bureau.';
 
   @override
-  String get emailTriageSlackExplain =>
-      'Lorsque c\'est activé, chaque décision de tri est publiée dans votre canal Slack par le webhook entrant enregistré ci-dessous, à hooks.slack.com. La publication contient la catégorie, la méthode de décision et une courte référence. Elle ne contient jamais l\'objet, l\'expéditeur ni le corps du message.';
+  String get emailTriageReasonNotConnected =>
+      'Connectez une boîte courriel IMAP ci-dessus pour la trier.';
 
   @override
-  String get emailTriageWebhookLabel => 'Adresse du webhook entrant Slack';
+  String get emailTriageReasonNoReadAccess =>
+      'Cette boîte courriel n\'est pas autorisée à être lue pour le moment. Déconnectez-la, puis connectez-la de nouveau.';
 
   @override
-  String get emailTriageWebhookSave => 'Enregistrer le webhook';
+  String emailTriageDone(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count messages triés.',
+      one: '1 message trié.',
+      zero: 'Aucun message trouvé dans la boîte courriel.',
+    );
+    return '$_temp0';
+  }
 
   @override
-  String get emailTriageWebhookRemove => 'Retirer le webhook';
+  String emailTriageStopped(int count) {
+    return 'Le tri s\'est arrêté parce que la boîte courriel a été déconnectée ou ne peut plus être lue. Messages triés avant l\'arrêt : $count.';
+  }
 
   @override
-  String get emailTriageWebhookSaved => 'Webhook enregistré sur cet appareil.';
+  String get emailTriageAuditFailed =>
+      'Le tri s\'est arrêté parce qu\'une décision n\'a pas pu être consignée dans le journal d\'audit de cet appareil.';
 
   @override
-  String get emailTriageWebhookRemoved =>
-      'Webhook retiré. La publication dans Slack est désactivée.';
-
-  @override
-  String get emailTriageWebhookInvalid =>
-      'Seules les adresses https://hooks.slack.com/services/... sont acceptées.';
-
-  @override
-  String get emailTriageSaveFailed =>
-      'Impossible d\'enregistrer dans le stockage sécurisé de cet appareil. Le changement n\'a pas été enregistré.';
-
-  @override
-  String get emailTriagePreviewTitle => 'Aperçu d\'une publication Slack';
+  String get emailTriageListFailed =>
+      'Le tri n\'a pas pu lire la boîte courriel. Vérifiez la connexion et réessayez.';
 
   @override
   String get emailTriageCategoryUrgent => 'Urgent';
@@ -4360,9 +4400,66 @@ class AppLocalizationsFr extends AppLocalizations {
   String get emailTriageSourceModel => 'modèle local';
 
   @override
-  String emailTriageSlackText(String category, String source, String ref) {
-    return 'Tri des courriels : $category (décidé par $source). Réf. $ref.';
+  String emailTriageDecidedBy(String source) {
+    return 'Décidé par : $source';
   }
+
+  @override
+  String get emailTriageNoSubject => '(sans objet)';
+
+  @override
+  String get emailTriageLocalNote =>
+      'Ces résultats et les brouillons restent sur cet appareil et sont perdus à la fermeture de l\'application. Le journal d\'audit ne garde que la catégorie, la méthode de décision et une référence, jamais l\'objet, l\'expéditeur ni le texte.';
+
+  @override
+  String get emailTriageDraftButton => 'Créer un brouillon de réponse';
+
+  @override
+  String get emailTriageDraftsOff =>
+      'Les brouillons sont désactivés pour cette boîte courriel : aucun brouillon de réponse ne peut être créé. Activez les brouillons dans les réglages de la boîte courriel ci-dessus.';
+
+  @override
+  String get emailTriageNoReplyAddress =>
+      'Ce message n\'a pas d\'adresse de réponse : aucun brouillon ne peut être créé.';
+
+  @override
+  String get emailTriageDraftTitle => 'Brouillon de réponse';
+
+  @override
+  String emailTriageDraftTo(String to) {
+    return 'À : $to';
+  }
+
+  @override
+  String emailTriageDraftSubject(String subject) {
+    return 'Objet : $subject';
+  }
+
+  @override
+  String get emailTriageDraftBodyLabel => 'Votre réponse';
+
+  @override
+  String emailTriageDraftNotSent(String product) {
+    return 'Le brouillon reste dans $product. Il n\'est pas envoyé ni enregistré dans votre boîte courriel. C\'est vous qui l\'envoyez.';
+  }
+
+  @override
+  String get emailTriageDraftSave => 'Enregistrer le brouillon';
+
+  @override
+  String get emailTriageDraftCancel => 'Annuler';
+
+  @override
+  String get emailTriageDraftSaved =>
+      'Brouillon enregistré dans l\'application. Rien n\'a été envoyé.';
+
+  @override
+  String get emailTriageDraftInApp =>
+      'Brouillon enregistré dans l\'application (non envoyé).';
+
+  @override
+  String get emailTriageDraftFailed =>
+      'Le brouillon n\'a pas pu être enregistré.';
 
   @override
   String get accountDeletionTitle => 'Supprimer mon compte';
@@ -5378,6 +5475,11 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String knowledgeSourceLineWithPage(int n, String file, int page) {
+    return '[$n] $file, p. $page';
+  }
+
+  @override
   String get knowledgeSourceCited => 'citée dans la réponse';
 
   @override
@@ -5540,6 +5642,309 @@ class AppLocalizationsFr extends AppLocalizations {
       'Le serveur de courriel a donné une réponse inattendue.';
 
   @override
-  String get imapAlreadyConnected =>
-      'Une boîte courriel est déjà connectée. Déconnectez-la d\'abord.';
+  String get imapAlreadyConnected => 'Cette boîte courriel est déjà connectée.';
+
+  @override
+  String imapLimitReached(int limit) {
+    return 'Vous pouvez connecter jusqu\'à $limit boîtes courriel. Déconnectez-en une pour en ajouter une autre.';
+  }
+
+  @override
+  String get imapAddAnother => 'Ajouter une autre boîte courriel';
+
+  @override
+  String get adminMachineTitle => 'Cet ordinateur';
+
+  @override
+  String get adminMachineLabel => 'Nom';
+
+  @override
+  String get adminMachineLabelNotSet => 'Non défini';
+
+  @override
+  String get adminMachineEditLabel => 'Modifier le nom';
+
+  @override
+  String get adminMachineLabelHint => 'Un nom court, par exemple Accueil';
+
+  @override
+  String get adminMachineSave => 'Enregistrer';
+
+  @override
+  String get adminMachineCancel => 'Annuler';
+
+  @override
+  String get adminMachineErrorAddress =>
+      'Utilisez un nom simple. Les adresses réseau ne sont pas permises.';
+
+  @override
+  String get adminMachineErrorEmpty => 'Entrez un nom.';
+
+  @override
+  String get adminMachineErrorTooLong => 'Utilisez 40 caractères ou moins.';
+
+  @override
+  String get adminMachineRole => 'Rôle';
+
+  @override
+  String get adminMachineRoleHub => 'Centre (hub)';
+
+  @override
+  String get adminMachineHealth => 'État';
+
+  @override
+  String get adminMachineHealthRunning => 'Routeur local en marche';
+
+  @override
+  String get adminMachineHealthStopped => 'Routeur local arrêté';
+
+  @override
+  String get adminMachineNotAvailable => 'Non disponible dans cette version';
+
+  @override
+  String get adminMachineNote =>
+      'Le nom reste sur cet appareil. Les adresses réseau ne sont jamais affichées.';
+
+  @override
+  String get hermesInstallTitle => 'Installer Hermes';
+
+  @override
+  String hermesInstallIntro(String product, String version) {
+    return '$product fonctionne avec Hermes, l\'agent qui s\'exécute sur cet ordinateur. $product a été testé avec Hermes $version. Une version plus récente fonctionne aussi. L\'installation télécharge Hermes depuis sa version GitHub, et seulement après votre clic sur Installer.';
+  }
+
+  @override
+  String get hermesInstallChecking => 'Recherche de Hermes sur cet ordinateur…';
+
+  @override
+  String get hermesInstallUnsupported =>
+      'L\'installation de Hermes est disponible uniquement dans l\'application de bureau.';
+
+  @override
+  String get hermesInstallAbsent =>
+      'Hermes n\'est pas installé sur cet ordinateur.';
+
+  @override
+  String hermesInstallMatch(String version, String product) {
+    return 'Hermes $version est installé. C\'est la version avec laquelle $product a été testé.';
+  }
+
+  @override
+  String hermesInstallOlder(String installed, String product, String version) {
+    return 'Hermes $installed est installé. $product a été testé avec la version $version. Vous pouvez passer à cette version.';
+  }
+
+  @override
+  String hermesInstallNewer(String installed, String product, String version) {
+    return 'Hermes $installed est installé. $product a été testé avec la version $version, et les versions plus récentes fonctionnent aussi. Rien à installer.';
+  }
+
+  @override
+  String hermesInstallUnknown(String version) {
+    return 'Un lanceur Hermes a été trouvé, mais sa version n\'a pas pu être lue. Vous pouvez installer la version prise en charge $version.';
+  }
+
+  @override
+  String hermesInstallButton(String version) {
+    return 'Installer Hermes $version';
+  }
+
+  @override
+  String get hermesInstallProgress =>
+      'Installation de Hermes en cours. Cela peut prendre plusieurs minutes. Vous pouvez annuler à tout moment.';
+
+  @override
+  String get hermesStepClone => 'Hermes téléchargé';
+
+  @override
+  String get hermesStepSetup => 'Dépendances installées';
+
+  @override
+  String get hermesStepVerifyVersion => 'Version installée vérifiée';
+
+  @override
+  String get hermesStepStart => 'Hermes démarré';
+
+  @override
+  String get hermesStepHealth => 'Contrôle de santé sur cet ordinateur';
+
+  @override
+  String hermesReportInstalled(String version) {
+    return 'Installé : Hermes $version';
+  }
+
+  @override
+  String get hermesReportModelNone =>
+      'Modèle : aucun chargé. Le choix d\'un modèle est une étape distincte qui ne fait pas partie de cette installation.';
+
+  @override
+  String hermesReportModels(String models) {
+    return 'Modèle : $models';
+  }
+
+  @override
+  String hermesReportReady(String version) {
+    return 'Prêt. Hermes $version s\'exécute sur cet ordinateur et répond aux contrôles de santé.';
+  }
+
+  @override
+  String get hermesReportNotReady => 'Pas prêt.';
+
+  @override
+  String get hermesFailUnsupported =>
+      'L\'installation de Hermes est disponible uniquement dans l\'application de bureau.';
+
+  @override
+  String get hermesFailClone =>
+      'Hermes n\'a pas pu être téléchargé depuis GitHub. Vérifiez votre connexion Internet, puis réessayez.';
+
+  @override
+  String get hermesFailSetup =>
+      'Les dépendances de Hermes n\'ont pas pu être installées.';
+
+  @override
+  String hermesFailVersion(String version) {
+    return 'Hermes n\'est pas la version prise en charge $version.';
+  }
+
+  @override
+  String get hermesFailStart => 'Hermes n\'a pas pu être démarré.';
+
+  @override
+  String get hermesFailHealth =>
+      'Hermes a été installé mais n\'a pas répondu à son contrôle de santé à temps.';
+
+  @override
+  String get hermesFailCancelled =>
+      'Installation annulée. Rien d\'autre n\'a été modifié.';
+
+  @override
+  String get hermesFailBudget =>
+      'L\'installation a dépassé le temps alloué et a été arrêtée.';
+
+  @override
+  String get emailTriageAccountLabel => 'Boîte courriel';
+
+  @override
+  String get emailTriageAccountAll => 'Toutes les boîtes courriel';
+
+  @override
+  String emailTriageDraftMailbox(String alias) {
+    return 'Boîte courriel : $alias';
+  }
+
+  @override
+  String get commonInitializationError => 'Erreur d\'initialisation';
+
+  @override
+  String commonErrorMessage(String error) {
+    return 'Erreur : $error';
+  }
+
+  @override
+  String get egressLedgerTileTitle => 'Journal de l\'activité réseau';
+
+  @override
+  String get egressLedgerTileSubtitle =>
+      'Voir quels hôtes cette application a contactés ou refusé de contacter.';
+
+  @override
+  String get egressLedgerTitle => 'Journal de l\'activité réseau';
+
+  @override
+  String get egressLedgerLocalNote =>
+      'Cette liste est conservée uniquement sur cet appareil et n\'est jamais envoyée ni exportée. Chaque entrée contient le nom de l\'hôte, la raison et l\'heure, rien d\'autre. Seules les entrées les plus récentes sont conservées.';
+
+  @override
+  String get egressLedgerRefresh => 'Actualiser';
+
+  @override
+  String get egressLedgerFilterAll => 'Tout';
+
+  @override
+  String get egressLedgerFilterAllowed => 'Autorisés';
+
+  @override
+  String get egressLedgerFilterBlocked => 'Bloqués';
+
+  @override
+  String get egressLedgerAllowed => 'Autorisé';
+
+  @override
+  String get egressLedgerBlocked => 'Bloqué';
+
+  @override
+  String get egressLedgerEmpty =>
+      'Aucune activité réseau n\'a encore été enregistrée.';
+
+  @override
+  String get egressLedgerEmptyFiltered =>
+      'Aucune entrée ne correspond à ce filtre.';
+
+  @override
+  String get egressLedgerLoadFailed =>
+      'Impossible de lire le journal sur cet appareil.';
+
+  @override
+  String get egressLedgerReasonLocal => 'Cet ordinateur ou le réseau local';
+
+  @override
+  String get egressLedgerReasonRegistered => 'Hôte enregistré';
+
+  @override
+  String get egressLedgerReasonUserConfigured =>
+      'Point d\'accès que vous avez configuré';
+
+  @override
+  String get egressLedgerReasonUnregistered => 'Non enregistré, donc refusé';
+
+  @override
+  String get agentActionsTitle => 'Actions de l\'agent irréversibles';
+
+  @override
+  String get agentActionsNote =>
+      'Ces actions sont refusées à moins que vous ne les activiez ici.';
+
+  @override
+  String get agentActionsEmailLabel => 'Envoyer des courriels';
+
+  @override
+  String get agentActionsPaymentLabel => 'Effectuer des paiements';
+
+  @override
+  String get agentActionsDeleteLabel => 'Supprimer des données';
+
+  @override
+  String get agentActionsFailed =>
+      'Le changement n\'a pas pu être enregistré ou confirmé. Il n\'a pas été appliqué.';
+
+  @override
+  String get agentActionsConfirmEmailTitle =>
+      'Autoriser l\'agent à envoyer des courriels ?';
+
+  @override
+  String get agentActionsConfirmEmailBody =>
+      'L\'agent pourra envoyer des courriels en votre nom, sans redemander. Un courriel envoyé ne peut pas être repris. Vous pouvez le désactiver à tout moment.';
+
+  @override
+  String get agentActionsConfirmPaymentTitle =>
+      'Autoriser l\'agent à effectuer des paiements ?';
+
+  @override
+  String get agentActionsConfirmPaymentBody =>
+      'L\'agent pourra dépenser votre argent, sans redemander. Les paiements ne sont pas toujours remboursables. Vous pouvez le désactiver à tout moment.';
+
+  @override
+  String get agentActionsConfirmDeleteTitle =>
+      'Autoriser l\'agent à supprimer des données ?';
+
+  @override
+  String get agentActionsConfirmDeleteBody =>
+      'L\'agent pourra supprimer des fichiers et des données, sans redemander. Les données supprimées peuvent être irrécupérables. Vous pouvez le désactiver à tout moment.';
+
+  @override
+  String get agentActionsConfirmAction => 'Autoriser';
+
+  @override
+  String get agentActionsConfirmCancel => 'Annuler';
 }

@@ -6,6 +6,7 @@ import 'auth_service.dart';
 import 'cloud_egress.dart';
 import '../config/app_config.dart';
 import '../utils/file_download_helper.dart';
+import 'package:pistisai/services/egress_guard.dart';
 
 /// Admin Center service for managing users, payments, subscriptions, and reports.
 /// Provides role-based access control and permission management.
@@ -28,11 +29,17 @@ class AdminCenterService extends ChangeNotifier {
   List<AdminRoleModel> get adminRoles => _adminRoles;
   Map<String, dynamic>? get dashboardMetrics => _dashboardMetrics;
 
+  /// True when an admin endpoint has been resolved against a reachable
+  /// service. False when the resolver said nothing answered; the screen
+  /// shows "Admin Center is unavailable" instead of an HTTP error (#1580).
+  bool isAvailable = true;
+
   AdminCenterService({
     required this._authService,
     Dio? dio,
     this._cloudAllowed,
-  })  : _dio = dio ?? Dio() {
+    this.isAvailable = true,
+  })  : _dio = dio ?? EgressGuard.live.guardedDio() {
     _setupDio();
     _authService.addListener(_onAuthStateChanged);
   }

@@ -1,0 +1,4 @@
+{
+  "$comment": "Known failures in the full test run on main. Every entry needs an owner and an expiry; scripts/ci/check_known_failures.py fails the nightly when an entry expires, when a failure is not registered, or when the register names a test that now passes. See docs/development/testing/FLAKY_TESTS.md.",
+  "entries": []
+}

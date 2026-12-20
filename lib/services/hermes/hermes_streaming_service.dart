@@ -16,6 +16,8 @@ import '../agent_session/hermes_owned_session.dart';
 import '../streaming_service.dart';
 import 'hermes_session_transcript.dart';
 import '../../utils/logger.dart';
+import 'package:pistisai/services/egress_guard.dart';
+import 'package:pistisai/services/user_endpoint_hosts.dart';
 
 /// Streaming service for the first-class Hermes **pistisai** messaging platform.
 ///
@@ -79,6 +81,13 @@ class HermesStreamingService extends StreamingService {
   String? runtimeSessionIdFor(String conversationId) =>
       _runtimeSessionsByConversation[conversationId];
 
+  /// Why the last session create failed, as a user-facing sentence, or null
+  /// when the last create succeeded or failed for an unknown reason. Set by
+  /// [ensureOwnedSession] so the caller can surface the real cause (for
+  /// example a title collision) instead of "check Settings" (#1415).
+  String? get lastSessionCreateError => _lastSessionCreateError;
+  String? _lastSessionCreateError;
+
   /// Restores a mapping saved in the local conversation store, so a restart
   /// does not have to resolve it again. Ignored when one is already bound.
   void restoreRuntimeSession(String conversationId, String? sessionId) {
@@ -111,7 +120,9 @@ class HermesStreamingService extends StreamingService {
     this._client,
     this._transcriptFetchTimeout = const Duration(seconds: 30),
     this._mappingRefreshInterval = const Duration(minutes: 1),
-  })  : _baseUrl = baseUrl ?? 'http://127.0.0.1:8642';
+  })  : _baseUrl = baseUrl ?? 'http://127.0.0.1:8642' {
+    UserEndpointHosts.instance.remember(_baseUrl);
+  }
 
   String get baseUrl => _baseUrl;
 
@@ -124,6 +135,7 @@ class HermesStreamingService extends StreamingService {
     _baseUrl = trimmed.endsWith('/')
         ? trimmed.substring(0, trimmed.length - 1)
         : trimmed;
+    UserEndpointHosts.instance.remember(_baseUrl);
   }
 
   /// Apply a bearer key after pairing with a remote hub (#981). Without
@@ -153,7 +165,7 @@ class HermesStreamingService extends StreamingService {
 
   @override
   Future<void> establishConnection() async {
-    _client ??= http.Client();
+    _client ??= EgressGuard.live.wrapClient();
     try {
       final response = await _client!
           .get(
@@ -253,25 +265,51 @@ class HermesStreamingService extends StreamingService {
     return HermesOwnedSessionApi(
       baseUrl: _baseUrl,
       headers: _headers,
-      client: _client ?? http.Client(),
+      client: _client ?? EgressGuard.live.wrapClient(),
     );
   }
 
   /// Creates an API-server-owned Hermes session when this channel has none.
   ///
   /// The id is an adapter mapping. It is not the channel's identity.
+  ///
+  /// [title] is optional: when omitted (and by default) the app sends no
+  /// title and lets Hermes generate one. Reusing a single fixed title once
+  /// made every later send collide with the existing session (#1415). If a
+  /// title *is* supplied and collides (`invalid_title`), the existing session
+  /// is adopted instead of failing the turn, so a reset local DB reconnects
+  /// to the same session rather than creating a duplicate.
   Future<String?> ensureOwnedSession(String channelId, {String? title}) async {
     final mapped = _runtimeSessionsByConversation[channelId];
     if (mapped != null && mapped.isNotEmpty) return mapped;
     try {
-      final created = await _ownedApi().create(
-        title: title ?? channelId,
+      final result = await _ownedApi().create(
+        title: title,
         timeout: _transcriptFetchTimeout,
       );
-      if (created == null) return null;
-      _bindRuntimeSession(channelId, created);
-      return created;
+      switch (result) {
+        case HermesSessionCreated(:final sessionId):
+          _lastSessionCreateError = null;
+          _bindRuntimeSession(channelId, sessionId);
+          return sessionId;
+        case HermesSessionTitleTaken(:final sessionId):
+          final existing = sessionId;
+          if (existing != null && existing.isNotEmpty) {
+            // Adopt the session already holding this title.
+            _lastSessionCreateError = null;
+            _bindRuntimeSession(channelId, existing);
+            return existing;
+          }
+          _lastSessionCreateError = "This chat's runtime session already "
+              'exists, but the app could not reconnect to it. Try restarting '
+              'Hermes and send again.';
+          return null;
+        case HermesSessionCreateFailed(:final message):
+          _lastSessionCreateError = message;
+          return null;
+      }
     } catch (e) {
+      _lastSessionCreateError = null;
       appLogger.error('[Hermes] Could not create an API session', error: e);
       return null;
     }
@@ -406,7 +444,7 @@ class HermesStreamingService extends StreamingService {
     try {
       final id = await _resolvePistisaiSessionId();
       if (id == null) return const [];
-      final client = _client ?? http.Client();
+      final client = _client ?? EgressGuard.live.wrapClient();
       final response = await client.get(
         Uri.parse(
           '$_baseUrl/api/sessions/${Uri.encodeComponent(id)}/messages'
@@ -612,7 +650,7 @@ class HermesStreamingService extends StreamingService {
     bool refreshMapping = false,
   }) async {
     try {
-      final client = _client ?? http.Client();
+      final client = _client ?? EgressGuard.live.wrapClient();
       final runtimeId = _sessionForConversation(sessionId);
 
       Future<http.Response> getMessages(String id) {
@@ -714,7 +752,7 @@ class HermesStreamingService extends StreamingService {
   /// active `source=pistisai` session.
   Future<String?> _resolvePistisaiSessionId() async {
     try {
-      final client = _client ?? http.Client();
+      final client = _client ?? EgressGuard.live.wrapClient();
       final response = await client.get(
         // Ask for this app's own chat only: other chats can also carry
         // source=pistisai, and the most recent of those is not ours (#629).
@@ -788,7 +826,7 @@ class HermesStreamingService extends StreamingService {
     final payload = _personalityPayload;
     if (payload == null || !_personalityPending) return false;
     try {
-      _client ??= http.Client();
+      _client ??= EgressGuard.live.wrapClient();
       final response = await _client!
           .post(
             Uri.parse('$_baseUrl/api/pistisai/personality'),
@@ -828,7 +866,7 @@ class HermesStreamingService extends StreamingService {
 
   Future<void> _fetchModels() async {
     try {
-      final client = _client ?? http.Client();
+      final client = _client ?? EgressGuard.live.wrapClient();
       final response = await client
           .get(
             Uri.parse('$_baseUrl/v1/models'),

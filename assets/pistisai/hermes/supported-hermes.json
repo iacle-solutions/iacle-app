@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "package": "hermes-agent",
+  "version": "1.0.7",
+  "tag": "v1.0.7",
+  "channel": "stable",
+  "source": "https://github.com/NousResearch/hermes-agent/releases/tag/v1.0.7",
+  "python": {
+    "min": "3.11",
+    "maxExclusive": "3.15"
+  },
+  "extraRequirements": [],
+  "apiHost": "127.0.0.1",
+  "apiPort": 8642
+}

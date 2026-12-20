@@ -6,13 +6,16 @@ cd "$(dirname "$0")/../.."
 
 flutter test \
   --dart-define=BRAND=pistisai \
+  test/acceptance/j4_receipts_tax_csv_test.dart \
   test/database/local_brain_encryption_test.dart \
   test/smoke/ \
   test/config/ \
+  test/l10n/ \
   test/services/onboarding/mobile_connection_service_test.dart \
   test/screens/onboarding/mobile_connection_screen_test.dart \
   test/screens/onboarding/local_model_capability_card_test.dart \
   test/screens/onboarding/setup_wizard_screen_test.dart \
+  test/screens/onboarding/hermes_install_step_test.dart \
   test/screens/onboarding/welcome_step_test.dart \
   test/screens/onboarding/welcome_layout_test.dart \
   test/screens/onboarding/connection_test_step_hermes_default_test.dart \
@@ -46,6 +49,8 @@ flutter test \
   test/services/documents/ \
   test/screens/settings/knowledge_settings_screen_test.dart \
   test/widgets/chat/knowledge_sources_test.dart \
+  test/acceptance/j2_documents_cited_test.dart \
+  test/acceptance/j5_scanned_invoice_approval_test.dart \
   test/services/agent_backup_restore_refresh_test.dart \
   test/widgets/agent_backup_dialogs_test.dart \
   test/screens/config/agent_backup_restore_wiring_test.dart \
@@ -74,6 +79,9 @@ flutter test \
   test/widgets/settings/cloud_services_tile_test.dart \
   test/services/deployment_profile_test.dart \
   test/services/router_server_test.dart \
+  test/services/egress_guard_test.dart \
+  test/services/egress_recording_proxy_test.dart \
+  test/services/egress_ledger_service_test.dart \
   test/services/cloud_outbound_policy_test.dart \
   test/widgets/settings/deployment_profile_tile_test.dart \
   test/widgets/settings/self_improvement_tile_test.dart \

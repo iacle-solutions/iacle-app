@@ -14,6 +14,7 @@ Operational documentation covers running, monitoring, recovering, and securing P
 ## CI/CD
 
 - [CI/CD Quick Reference](cicd/CI_CD_QUICK_REFERENCE.md)
+- [CI Runner Security](cicd/CI_RUNNER_SECURITY.md) — runner isolation, secret handling, future considerations
 - [Web Deploy](cicd/WEB_DEPLOY.md)
 - [Unified Deployment Workflow](../archive/historical-reports/operations/cicd/UNIFIED_DEPLOYMENT_WORKFLOW.md) — historical; the workflow file it names is not in the repo
 
@@ -30,6 +31,10 @@ Operational documentation covers running, monitoring, recovering, and securing P
 - [Backend Security](security/BACKEND_SECURITY.md)
 - [Rate Limiting](security/RATE_LIMITING.md)
 - [RBAC Guide](security/RBAC_GUIDE.md)
+
+## Notifications
+
+- [Notification Templates](notifications/NOTIFICATION_TEMPLATES.md) — what a deploy, build and backup notification must say (#1272); defined, not yet implemented.
 
 ## Current Baseline
 

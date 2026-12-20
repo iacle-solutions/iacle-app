@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../../l10n/app_localizations.dart';
 import '../../config/theme.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
+import 'package:pistisai/services/connection_manager_service.dart';
 import 'package:pistisai/services/onboarding/setup_wizard_service.dart';
 import 'package:pistisai/utils/logger.dart';
 import 'package:pistisai/screens/onboarding/steps/welcome_step.dart';
@@ -10,11 +13,16 @@ import 'package:pistisai/services/hardware/hardware_capability_service.dart';
 import 'package:pistisai/di/locator.dart' show serviceLocator;
 import 'package:pistisai/screens/onboarding/steps/tailscale_discovery_step.dart';
 import 'package:pistisai/screens/onboarding/steps/hermes_location_step.dart';
+import 'package:pistisai/screens/onboarding/steps/hermes_install_step.dart';
 import 'package:pistisai/screens/onboarding/steps/hermes_url_step.dart';
 import 'package:pistisai/screens/onboarding/steps/connection_test_step.dart';
 import 'package:pistisai/screens/onboarding/steps/hermes_bot_step.dart';
 import 'package:pistisai/screens/onboarding/steps/access_profile_step.dart';
 import 'package:pistisai/screens/onboarding/steps/completion_step.dart';
+import 'package:pistisai/screens/onboarding/steps/app_role_step.dart';
+import 'package:pistisai/screens/onboarding/steps/client_hub_step.dart';
+import 'package:pistisai/screens/onboarding/steps/hub_credentials_step.dart';
+import 'package:pistisai/services/settings_preference_service.dart';
 
 /// Setup Wizard Screen
 /// Guides new users through Hermes Agent setup
@@ -30,6 +38,7 @@ class _SetupWizardScreenState extends State<SetupWizardScreen> {
   int _lastStep = 0;
   ConnectionMethod? _lastMethod;
   HermesLocation? _lastHermesLocation;
+  AppRole? _lastRole;
   String? _lastErrorSnackbarMessage;
 
   @override
@@ -39,8 +48,10 @@ class _SetupWizardScreenState extends State<SetupWizardScreen> {
   }
 
   bool _stepListChanged(
-      ConnectionMethod? method, HermesLocation? hermesLocation) {
-    return _lastMethod != method || _lastHermesLocation != hermesLocation;
+      ConnectionMethod? method, HermesLocation? hermesLocation, AppRole role) {
+    return _lastMethod != method ||
+        _lastHermesLocation != hermesLocation ||
+        _lastRole != role;
   }
 
   @override
@@ -49,12 +60,14 @@ class _SetupWizardScreenState extends State<SetupWizardScreen> {
       builder: (context, wizard, child) {
         final method = wizard.state.selectedMethod;
         final hermesLocation = wizard.state.hermesLocation;
+        final role = wizard.state.role;
         final totalSteps = wizard.totalSteps;
         final currentStep = wizard.state.currentStep;
 
-        if (_stepListChanged(method, hermesLocation)) {
+        if (_stepListChanged(method, hermesLocation, role)) {
           _lastMethod = method;
           _lastHermesLocation = hermesLocation;
+          _lastRole = role;
           _lastStep = currentStep;
           // Don't animate on method change, just jump to current step
           WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -84,7 +97,8 @@ class _SetupWizardScreenState extends State<SetupWizardScreen> {
                 _buildProgressIndicator(currentStep, totalSteps),
                 Expanded(
                   child: PageView(
-                    key: ValueKey('pageview_${method}_$hermesLocation'),
+                    key: ValueKey(
+                        'pageview_${method}_${hermesLocation}_$role'),
                     controller: _pageController,
                     physics: const NeverScrollableScrollPhysics(),
                     onPageChanged: (index) {
@@ -164,7 +178,11 @@ class _SetupWizardScreenState extends State<SetupWizardScreen> {
                       ? serviceLocator.get<HardwareCapabilityService>()
                       : null,
             ),
+          WizardStepKind.role => const AppRoleStep(),
+          WizardStepKind.clientHub => const ClientHubStep(),
+          WizardStepKind.hubCredentials => const HubCredentialsStep(),
           WizardStepKind.location => const HermesLocationStep(),
+          WizardStepKind.hermesInstall => const HermesInstallStep(),
           WizardStepKind.tailscaleDiscovery => const TailscaleDiscoveryStep(),
           WizardStepKind.hermesUrl => const HermesUrlStep(),
           WizardStepKind.connectionTest => const ConnectionTestStep(),
@@ -213,6 +231,7 @@ class _SetupWizardScreenState extends State<SetupWizardScreen> {
         children: [
           if (isFirstStep)
             TextButton(
+              key: const Key('wizard-set-up-later'),
               onPressed: wizard.state.isLoading
                   ? null
                   : () async {
@@ -226,6 +245,7 @@ class _SetupWizardScreenState extends State<SetupWizardScreen> {
           else
             Expanded(
               child: OutlinedButton(
+                key: const Key('wizard-back'),
                 onPressed: () {
                   wizard.previousStep();
                 },
@@ -235,6 +255,7 @@ class _SetupWizardScreenState extends State<SetupWizardScreen> {
           if (!isFirstStep) const SizedBox(width: 16),
           Expanded(
             child: FilledButton(
+              key: const Key('wizard-next'),
               onPressed: wizard.state.isLoading
                   ? null
                   : () async {
@@ -254,6 +275,7 @@ class _SetupWizardScreenState extends State<SetupWizardScreen> {
                         }
 
                         _lastErrorSnackbarMessage = null;
+                        _applyHermesToLiveConnection(wizard);
 
                         // Leave the wizard immediately after marking setup
                         // done. Local Hermes used to stay on this same
@@ -278,5 +300,22 @@ class _SetupWizardScreenState extends State<SetupWizardScreen> {
         ],
       ),
     );
+  }
+
+  /// The connection manager built its Hermes client at start, before this
+  /// wizard saved the URL and key. Give it the saved values now: a client
+  /// without the key is refused (HTTP 401) when chat opens a session.
+  void _applyHermesToLiveConnection(SetupWizardService wizard) {
+    // The client role pairs through the hub (MobileConnectionService) and has
+    // no local Hermes; do not reconfigure the live connection with empty url.
+    if (wizard.isClientRole) return;
+    if (wizard.state.selectedMethod != ConnectionMethod.hermes) return;
+    if (!serviceLocator.isRegistered<ConnectionManagerService>()) return;
+    final connection = serviceLocator<ConnectionManagerService>();
+    connection.configureHermesRuntime(
+      url: wizard.state.hermesUrl ?? '',
+      apiKey: wizard.state.hermesApiKey,
+    );
+    unawaited(connection.testConnection());
   }
 }

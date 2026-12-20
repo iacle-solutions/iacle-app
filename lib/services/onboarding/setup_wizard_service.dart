@@ -7,6 +7,7 @@ import 'package:pistisai/config/app_config.dart';
 import 'package:pistisai/utils/logger.dart';
 import 'package:pistisai/services/hermes/hermes_bot_install_service.dart';
 import 'package:pistisai/services/hermes/hermes_endpoint_resolver.dart';
+import 'package:pistisai/services/hermes/hermes_installer.dart';
 import 'package:pistisai/services/hermes/hermes_local_agent_api.dart';
 import 'package:pistisai/services/provider_discovery_service.dart';
 import 'package:pistisai/services/setup_status_service.dart';
@@ -37,6 +38,7 @@ class WizardState {
   final int currentStep;
   final ConnectionMethod? selectedMethod;
   final HermesLocation? hermesLocation;
+  final AppRole role;
   final List<ProviderInfo> discoveredProviders;
   final List<TailscaleDevice> tailscaleDevices;
   final String? customUrl;
@@ -49,11 +51,13 @@ class WizardState {
   final bool isLoading;
   final String? errorMessage;
   final HermesBotInstallReport? lastBotInstall;
+  final bool clientHubConnected;
 
   const WizardState({
     this.currentStep = 0,
     this.selectedMethod,
     this.hermesLocation,
+    this.role = AppRole.hub,
     this.discoveredProviders = const [],
     this.tailscaleDevices = const [],
     this.customUrl,
@@ -66,12 +70,14 @@ class WizardState {
     this.isLoading = false,
     this.errorMessage,
     this.lastBotInstall,
+    this.clientHubConnected = false,
   });
 
   WizardState copyWith({
     int? currentStep,
     ConnectionMethod? selectedMethod,
     Object? hermesLocation = _unset,
+    AppRole? role,
     List<ProviderInfo>? discoveredProviders,
     List<TailscaleDevice>? tailscaleDevices,
     Object? customUrl = _unset,
@@ -84,6 +90,7 @@ class WizardState {
     bool? isLoading,
     Object? errorMessage = _unset,
     Object? lastBotInstall = _unset,
+    bool? clientHubConnected,
   }) {
     return WizardState(
       currentStep: currentStep ?? this.currentStep,
@@ -91,6 +98,7 @@ class WizardState {
       hermesLocation: identical(hermesLocation, _unset)
           ? this.hermesLocation
           : hermesLocation as HermesLocation?,
+      role: role ?? this.role,
       discoveredProviders: discoveredProviders ?? this.discoveredProviders,
       tailscaleDevices: tailscaleDevices ?? this.tailscaleDevices,
       customUrl:
@@ -117,6 +125,7 @@ class WizardState {
       lastBotInstall: identical(lastBotInstall, _unset)
           ? this.lastBotInstall
           : lastBotInstall as HermesBotInstallReport?,
+      clientHubConnected: clientHubConnected ?? this.clientHubConnected,
     );
   }
 }
@@ -132,12 +141,16 @@ enum _WizardOperation {
 /// (see [SetupWizardService.stepKinds]); the screen maps each to a widget.
 enum WizardStepKind {
   welcome,
+  role,
   location,
+  hermesInstall,
   tailscaleDiscovery,
   hermesUrl,
   connectionTest,
   hermesBot,
   accessProfile,
+  clientHub,
+  hubCredentials,
   completion,
 }
 
@@ -153,6 +166,10 @@ class SetupWizardService extends ChangeNotifier {
   final HermesEndpointResolver _hermesResolver;
   final HermesLocalAgentApi? _localAgentApi;
   final HermesBotInstallService? _botInstaller;
+
+  /// Installs the supported Hermes. Null where the app cannot (web, mobile),
+  /// and then the wizard has no install step.
+  final HermesInstaller? hermesInstaller;
 
   WizardState _state =
       const WizardState(selectedMethod: ConnectionMethod.hermes);
@@ -172,6 +189,7 @@ class SetupWizardService extends ChangeNotifier {
     HermesEndpointResolver? hermesResolver,
     this._localAgentApi,
     this._botInstaller,
+    this.hermesInstaller,
   })  : _hermesResolver = hermesResolver ?? HermesEndpointResolver();
 
   WizardState get state => _state;
@@ -278,6 +296,22 @@ class SetupWizardService extends ChangeNotifier {
       const userId = _localUserId;
       final setupComplete = await _setupStatus.hasCompletedSetup(userId);
       if (setupComplete) {
+        // Setup is a per-build thing: a new version can add steps or need the
+        // Hermes runtime re-checked, so the wizard comes back when the version
+        // that completed setup is not the version running now. 'unknown' means
+        // version.json has not loaded yet — never re-prompt on a guess.
+        final recordedVersion = _setupStatus.currentStatus?.setupVersion ?? '';
+        final currentVersion = AppConfig.appVersion;
+        final versioned = recordedVersion.isNotEmpty &&
+            currentVersion.isNotEmpty &&
+            currentVersion != 'unknown';
+        if (versioned && recordedVersion != currentVersion) {
+          debugPrint(
+            '[SetupWizard] Setup completed on $recordedVersion, running '
+            '$currentVersion — showing wizard for new features',
+          );
+          return true;
+        }
         debugPrint('[SetupWizard] Setup already completed for $userId');
         return false;
       }
@@ -354,6 +388,44 @@ class SetupWizardService extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// True when the client role has finished pairing with its hub (#1490).
+  bool get isClientRole => _state.role == AppRole.client;
+
+  /// True when this computer runs the agent and serves other devices (#1490).
+  bool get isHubRole => _state.role == AppRole.hub;
+
+  /// Choose what this computer is: the hub that runs Hermes, or a client
+  /// that joins an existing hub. Switching roles clears the other role's
+  /// partial selections so the two flows never leak into each other.
+  void selectAppRole(AppRole role) {
+    if (_state.role != role) {
+      _state = _state.copyWith(
+        role: role,
+        hermesLocation: null,
+        hermesUrl: null,
+        hermesApiKey: null,
+        selectedProvider: null,
+        tailscaleDevices: const [],
+        clientHubConnected: false,
+        errorMessage: null,
+        lastBotInstall: null,
+      );
+      if (_state.currentStep >= totalSteps) {
+        _state = _state.copyWith(currentStep: 0);
+      }
+    } else {
+      _state = _state.copyWith(role: role, errorMessage: null);
+    }
+    notifyListeners();
+  }
+
+  /// Record that the client role successfully reached its hub, so the wizard
+  /// allows advancing past the hub-connection step.
+  void markClientHubConnected() {
+    _state = _state.copyWith(clientHubConnected: true, errorMessage: null);
+    notifyListeners();
+  }
+
   /// Record whether Hermes is local or on a Tailscale-reachable device/VPS.
   void selectHermesLocation(HermesLocation location) {
     _state = _state.copyWith(
@@ -411,6 +483,14 @@ class SetupWizardService extends ChangeNotifier {
     }
 
     switch (steps[_state.currentStep]) {
+      case WizardStepKind.role:
+        // The role always has a selection (hub by default), so Next is free.
+        return null;
+      case WizardStepKind.clientHub:
+        if (!_state.clientHubConnected) {
+          return 'Connect to your hub before continuing.';
+        }
+        return null;
       case WizardStepKind.location:
         if (_state.hermesLocation == null) {
           return 'Choose where Hermes is running before continuing.';
@@ -826,8 +906,55 @@ class SetupWizardService extends ChangeNotifier {
     }
   }
 
+  /// Finish first-run when this computer is a client of an existing hub.
+  ///
+  /// The client hub step already stored the hub URL and token through the
+  /// mobile connection service; nothing local needs installing or probing,
+  /// and no loopback Hermes provider is saved. This only records setup-done.
+  Future<bool> _completeClientSetup() async {
+    if (!_state.clientHubConnected) {
+      _state = _state.copyWith(
+        isLoading: false,
+        errorMessage: 'Connect to your hub before completing setup.',
+      );
+      notifyListeners();
+      return false;
+    }
+
+    _state = _state.copyWith(isLoading: true, errorMessage: null);
+    notifyListeners();
+
+    try {
+      const userId = _localUserId;
+      await _setupStatus.markSetupComplete(userId);
+      _setupCompleted = true;
+      await _settings?.setAppRole(_state.role);
+      await _settings?.setSetupWizardDeferred(false);
+      _state = _state.copyWith(isLoading: false, errorMessage: null);
+      notifyListeners();
+      appLogger.info('[SetupWizard] Client setup completed via hub');
+      return true;
+    } catch (e, stackTrace) {
+      appLogger.error(
+        '[SetupWizard] Client setup completion failed',
+        error: e,
+        stackTrace: stackTrace,
+      );
+      _state = _state.copyWith(
+        isLoading: false,
+        errorMessage: _mapUserSafeError(_WizardOperation.completeSetup),
+      );
+      notifyListeners();
+      return false;
+    }
+  }
+
   /// Complete setup and save configuration
   Future<bool> completeSetup() async {
+    if (_state.role == AppRole.client) {
+      return _completeClientSetup();
+    }
+
     final validationError = _validateCompleteSetupInput();
     if (validationError != null) {
       _state = _state.copyWith(isLoading: false, errorMessage: validationError);
@@ -862,6 +989,9 @@ class SetupWizardService extends ChangeNotifier {
       );
 
       await _persistRuntimeSelection(providerUrl);
+
+      // Remember what this computer is so startup dials the right endpoint.
+      await _settings?.setAppRole(_state.role);
 
       // Mark setup as complete
       // Hardcoded local_user as auth service is not currently integrated in wizard
@@ -958,19 +1088,31 @@ class SetupWizardService extends ChangeNotifier {
   List<WizardStepKind> get stepKinds {
     final kinds = <WizardStepKind>[
       WizardStepKind.welcome,
-      WizardStepKind.location,
+      WizardStepKind.role,
     ];
-    if (_state.hermesLocation == HermesLocation.tailscale) {
-      kinds.add(WizardStepKind.tailscaleDiscovery);
-    }
-    kinds.addAll([
-      WizardStepKind.hermesUrl,
-      WizardStepKind.connectionTest,
-    ]);
-    if (_state.hermesLocation == HermesLocation.local) {
-      kinds.add(WizardStepKind.hermesBot);
+    if (_state.role == AppRole.client) {
+      kinds.add(WizardStepKind.clientHub);
+    } else {
+      kinds.add(WizardStepKind.location);
+      if (_state.hermesLocation == HermesLocation.local &&
+          hermesInstaller != null) {
+        kinds.add(WizardStepKind.hermesInstall);
+      }
+      if (_state.hermesLocation == HermesLocation.tailscale) {
+        kinds.add(WizardStepKind.tailscaleDiscovery);
+      }
+      kinds.addAll([
+        WizardStepKind.hermesUrl,
+        WizardStepKind.connectionTest,
+      ]);
+      if (_state.hermesLocation == HermesLocation.local) {
+        kinds.add(WizardStepKind.hermesBot);
+      }
     }
     kinds.add(WizardStepKind.accessProfile);
+    if (_state.role != AppRole.client) {
+      kinds.add(WizardStepKind.hubCredentials);
+    }
     kinds.add(WizardStepKind.completion);
     return kinds;
   }

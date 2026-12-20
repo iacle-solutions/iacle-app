@@ -1,0 +1,167 @@
+name: "Triage against a real IMAP server"
+
+# Runs email triage (#1281) through the real IMAP client against a disposable
+# GreenMail container on loopback, seeded over SMTP with test mails. This is a
+# throwaway server and account, not a live provider account. No secrets; the
+# credentials below are test values for the container only.
+#
+# This workflow is a required acceptance gate for journey J3 (#1334). It used
+# to be `paths:`-filtered, so it would never run on most PRs and therefore
+# could never satisfy branch protection. Now it runs on every PR, but the
+# heavy GreenMail job is gated by a first `changed` job that decides
+# relevance from the file diff. Irrelevant PRs finish green in well under
+# 60s (a small `ubuntu-24.04` runner that just diffs names); relevant PRs
+# (changes under lib/connectors/, the J3 test file, pubspec, or this
+# workflow) execute the real GreenMail-backed test against the throwaway
+# container exactly as before.
+#
+# The companion `acceptance-gate` job is the always-reporting check whose
+# name branch protection can require. It runs on every PR; on a PR that
+# does not touch the J3 paths it reports success with a "not affected"
+# line; on a PR that touches them it waits for the heavy GreenMail job
+# and reflects its result. See #1483.
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: triage-real-imap-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  changed:
+    name: "Detect relevant changes"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    outputs:
+      relevant: ${{ steps.check.outputs.relevant }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          fetch-depth: 0
+
+      - name: Decide relevance from the PR diff
+        id: check
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA:   ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "pull_request" ] && [ -n "${BASE_SHA:-}" ]; then
+            changed="$(git diff --name-only "${BASE_SHA}...HEAD" || true)"
+          else
+            # workflow_dispatch (or anything else): there is no diff, so run
+            # the heavy job — the operator explicitly asked for it.
+            changed="__MANUAL__"
+          fi
+          echo "Changed files:"
+          printf '%s\n' "$changed"
+          patterns=(
+            '^lib/connectors/'
+            '^test/connectors/triage/email_triage_real_imap_test\.dart$'
+            '^pubspec\.yaml$'
+            '^pubspec\.lock$'
+            '^\.github/workflows/triage-real-imap\.yml$'
+          )
+          relevant="false"
+          for p in "${patterns[@]}"; do
+            if printf '%s\n' "$changed" | grep -Eq "$p"; then
+              relevant="true"
+              break
+            fi
+          done
+          echo "relevant=$relevant" >> "$GITHUB_OUTPUT"
+
+  triage-real-imap:
+    name: "Triage vs real IMAP (GreenMail)"
+    needs: changed
+    if: needs.changed.outputs.relevant == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      greenmail:
+        image: greenmail/standalone:2.1.16
+        env:
+          GREENMAIL_OPTS: >-
+            -Dgreenmail.setup.test.smtp
+            -Dgreenmail.setup.test.imap
+            -Dgreenmail.hostname=0.0.0.0
+            -Dgreenmail.users=triage:throwaway-test-pw@example.com,boxa:throwaway-test-pw@example.com,boxb:throwaway-test-pw@example.com,boss:throwaway-test-pw@example.com,team:throwaway-test-pw@example.com,promo:throwaway-test-pw@example.com
+        ports:
+          - 127.0.0.1:3025:3025
+          - 127.0.0.1:3143:3143
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc  # v2
+        with:
+          flutter-version-file: pubspec.yaml
+          channel: "stable"
+          cache: true
+
+      - name: "flutter pub get"
+        run: flutter pub get
+
+      - uses: ./.github/actions/sqlite3-prebuilt-cache
+
+      - name: "Native build deps (for build hooks)"
+        run: |
+          apt_opts="-o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30"
+          sudo apt-get update -qq $apt_opts
+          sudo apt-get install -y -qq --no-install-recommends $apt_opts \
+            clang cmake ninja-build pkg-config \
+            libgtk-3-dev libx11-dev libxi-dev liblzma-dev libstdc++-12-dev
+
+      - name: Bake Pistisai brand
+        run: bash tool/brand.sh pistisai
+
+      - name: "Triage against the disposable IMAP server"
+        env:
+          PISTISAI_IMAP_TEST_HOST: 127.0.0.1
+          PISTISAI_IMAP_TEST_PORT: "3143"
+          PISTISAI_IMAP_TEST_SMTP_PORT: "3025"
+        run: |
+          set -o pipefail
+          flutter test --reporter expanded test/connectors/triage/email_triage_real_imap_test.dart | tee test-output.txt
+          # A skipped test would also exit 0; require that it really ran.
+          grep -q "All tests passed" test-output.txt
+          # Both tests must have run, the J3 one (#1334) by name.
+          grep -q "J3: two mailboxes are triaged, drafts stay in the app, nothing is sent" test-output.txt
+          if grep -qE "~[0-9]" test-output.txt; then echo "test was skipped"; exit 1; fi
+
+  acceptance-gate:
+    name: "Acceptance (J3 mailboxes triage drafts, Linux)"
+    needs: [changed, triage-real-imap]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 1
+    steps:
+      - name: Always-reporting acceptance gate (#1483)
+        env:
+          CHANGED_RESULT: ${{ needs.changed.result }}
+          HEAVY_RESULT:   ${{ needs.triage-real-imap.result }}
+          RELEVANT:       ${{ needs.changed.outputs.relevant }}
+        run: |
+          # The required branch-protection check name is "Acceptance (J3
+          # mailboxes triage drafts, Linux)". This job decides that check
+          # from the heavy GreenMail job's result; when the change is not
+          # relevant, it succeeds with a one-line "not affected" reason
+          # so the check is always reported (#1483).
+          if [ "$CHANGED_RESULT" != "success" ]; then
+            echo "J3 acceptance: relevance check did not pass (result=$CHANGED_RESULT)."
+            exit 1
+          fi
+          if [ "$HEAVY_RESULT" = "success" ]; then
+            echo "J3 acceptance: real GreenMail triage passed."
+            exit 0
+          fi
+          if [ "$HEAVY_RESULT" = "skipped" ] && [ "$RELEVANT" = "false" ]; then
+            echo "J3 not affected: no mail/triage paths changed."
+            exit 0
+          fi
+          echo "J3 acceptance: real GreenMail triage did not pass (result=$HEAVY_RESULT)."
+          exit 1

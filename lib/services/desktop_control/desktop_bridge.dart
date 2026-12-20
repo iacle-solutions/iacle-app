@@ -12,10 +12,16 @@ import 'desktop_control_service.dart';
 /// Pistisai Hermes plugin) reads and acts on the desktop.
 ///
 /// Every call needs the dedicated bridge token, even in loopback-only mode,
-/// because any local process can reach loopback. A call runs the same
-/// [DesktopControlService] pipeline as the app does, as
-/// `Requester.harness(name)`: consent, policy, the in-app approval card and
-/// the audit log. The harness holds no OS permission and no act is
+/// because any local process can reach loopback. The token identifies a
+/// registered client; the client's name is what the bridge puts in the
+/// approval card and the audit row. The requester name is never taken from
+/// the caller — a loopback process cannot present itself as another client
+/// (#1534). The `x-desktop-harness` header is parsed but treated as a label
+/// only; it does not influence identity.
+///
+/// A call runs the same [DesktopControlService] pipeline as the app does,
+/// as `Requester.harness(name)`: consent, policy, the in-app approval card
+/// and the audit log. The harness holds no OS permission and no act is
 /// auto-approved.
 ///
 /// Requests are typed JSON. Anything unknown or malformed is a 400; a
@@ -24,8 +30,12 @@ class DesktopBridge {
   DesktopBridge({
     required this._service,
     required this._tokens,
+    this.consent,
     this.actTimeout = const Duration(minutes: 6),
   });
+
+  /// Consent source, answered by the app. Null means nothing is allowed.
+  final Future<bool> Function(String key)? consent;
 
   /// Every bridge route lives under this prefix.
   static const String pathPrefix = '/api/pistisai/desktop/';
@@ -33,9 +43,13 @@ class DesktopBridge {
   static const String readPath = '${pathPrefix}read';
   static const String actPath = '${pathPrefix}act';
 
-  /// Header a harness may use to name itself in the audit log.
+  /// Agent consent is answered here, not from a file the agent can write
+  /// (audit pass 1, PAI-PLUGIN-CONSENT-STATE-AGENT-WRITABLE).
+  static const String consentPathPrefix = '${pathPrefix}consent/';
+
+  /// Header a harness may set for display. It is parsed for shape only and
+  /// never used to identify the caller (#1534).
   static const String harnessHeader = 'x-desktop-harness';
-  static const String defaultHarnessName = 'hermes';
 
   static const int _maxBodyBytes = 64 * 1024;
   static const int _maxTextChars = 10000;
@@ -59,7 +73,8 @@ class DesktopBridge {
     }
   }
 
-  /// Replaces the bridge token. The old one stops working at once.
+  /// Replaces every registered client. The plugin's old token stops
+  /// working at once.
   Future<void> rotateToken(String baseUrl) => _tokens.rotate(url: baseUrl);
 
   // ---- routes ----
@@ -81,6 +96,26 @@ class DesktopBridge {
         DesktopConsentKey.inputControl.wireName: consent.inputControl,
         DesktopConsentKey.harnessShare.wireName: consent.harnessShare,
       },
+    });
+  }, hasBody: false);
+
+  Future<Response> handleConsent(Request request) => _guarded(request, (
+    by,
+    _,
+  ) async {
+    final key = request.url.pathSegments.isEmpty
+        ? ''
+        : request.url.pathSegments.last;
+    final resolve = consent;
+    if (resolve == null || key.isEmpty) {
+      // No consent source means nothing is allowed.
+      return _json(200, <String, dynamic>{'ok': true, 'key': key, 'allowed': false});
+    }
+    final allowed = await resolve(key);
+    return _json(200, <String, dynamic>{
+      'ok': true,
+      'key': key,
+      'allowed': allowed,
     });
   }, hasBody: false);
 
@@ -122,7 +157,8 @@ class DesktopBridge {
     if (!isLoopbackRequest(request)) {
       return _json(403, <String, dynamic>{'error': 'loopback_only'});
     }
-    if (!await _tokenIsValid(request)) {
+    final client = await _clientFor(request);
+    if (client == null) {
       // The only effect of a bad token is the audit row.
       try {
         await _service().auditBridgeRejected();
@@ -131,7 +167,7 @@ class DesktopBridge {
       }
       return _json(403, <String, dynamic>{'error': 'forbidden'});
     }
-    final by = Requester.harness(_harnessName(request));
+    final by = Requester.harness(client.name);
     Map<String, dynamic>? body;
     if (hasBody) {
       body = await _readJsonBody(request);
@@ -145,19 +181,20 @@ class DesktopBridge {
     }
   }
 
-  Future<bool> _tokenIsValid(Request request) async {
+  /// Resolves the bearer token to a registered client. The requester's
+  /// identity comes from the client record, never from the request itself.
+  Future<DesktopBridgeClient?> _clientFor(Request request) async {
     final header = request.headers['authorization'];
-    if (header == null || !header.startsWith('Bearer ')) return false;
+    if (header == null || !header.startsWith('Bearer ')) return null;
     final presented = header.substring(7);
-    if (presented.isEmpty) return false;
-    String? stored;
+    if (presented.isEmpty) return null;
+    DesktopBridgeClient? client;
     try {
-      stored = await _tokens.readToken();
+      client = await _tokens.lookupClient(presented);
     } catch (_) {
-      stored = null;
+      client = null;
     }
-    if (stored == null) return false;
-    return constantTimeEquals(presented, stored);
+    return client;
   }
 
   /// Compares without stopping at the first differing byte.
@@ -177,16 +214,6 @@ class DesktopBridge {
   static bool isLoopbackRequest(Request request) {
     final info = request.context['shelf.io.connection_info'];
     return info is HttpConnectionInfo && info.remoteAddress.isLoopback;
-  }
-
-  static final RegExp _harnessNamePattern = RegExp(
-    r'^[a-z0-9][a-z0-9_-]{0,31}$',
-  );
-
-  static String _harnessName(Request request) {
-    final raw = request.headers[harnessHeader]?.trim().toLowerCase();
-    if (raw != null && _harnessNamePattern.hasMatch(raw)) return raw;
-    return defaultHarnessName;
   }
 
   /// Null when the body is too large, not JSON, or not a JSON object.
